@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>School Management Platform - Updated System Design</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    :root {
+      --navy: #102b46;
+      --blue: #28628a;
+      --teal: #138575;
+      --mint: #e8f5f2;
+      --sky: #edf5fa;
+      --ink: #1c3040;
+      --muted: #647585;
+      --line: #d7e2e9;
+      --paper: #fff;
+      --amber: #fff4dc;
+      --red: #9c3d31;
+      --pale-red: #fff0ed;
+      --green: #17684f;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; color: var(--ink); background: #e9eef2; font-family: "Segoe UI", Arial, sans-serif; }
+    body { font-size: 9.2pt; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page {
+      width: 210mm;
+      height: 297mm;
+      margin: 0 auto 8mm;
+      padding: 15mm 16mm 16mm;
+      position: relative;
+      overflow: hidden;
+      background: var(--paper);
+      page-break-after: always;
+      break-after: page;
+    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 5mm; color: var(--navy); font-size: 27pt; line-height: 1.07; letter-spacing: -.04em; }
+    h2 { margin: 0 0 2.5mm; color: var(--navy); font-size: 17pt; line-height: 1.14; letter-spacing: -.025em; }
+    h3 { margin: 0 0 1.5mm; color: var(--navy); font-size: 10.2pt; }
+    p { margin-bottom: 2.2mm; }
+    ul, ol { margin: 1.5mm 0 2.5mm; padding-left: 5mm; }
+    li { margin-bottom: 1mm; }
+    code { color: #155878; font-family: Consolas, "Courier New", monospace; font-size: .91em; }
+    .eyebrow { margin-bottom: 2mm; color: var(--teal); font-size: 8pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .subtitle { max-width: 154mm; margin-bottom: 7mm; color: var(--muted); font-size: 13pt; line-height: 1.35; }
+    .topline { display: flex; align-items: center; justify-content: space-between; padding-bottom: 3mm; margin-bottom: 5mm; border-bottom: 1px solid var(--line); }
+    .brand { color: var(--navy); font-size: 8pt; font-weight: 800; letter-spacing: .1em; }
+    .page-no { color: var(--muted); font-size: 8pt; }
+    .footer { position: absolute; right: 16mm; bottom: 8mm; left: 16mm; display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 2.5mm; color: var(--muted); font-size: 7.2pt; }
+    .cover { padding-top: 26mm; color: #fff; background: linear-gradient(145deg, #102b46 0%, #163b5a 65%, #126d68 100%); }
+    .cover .eyebrow { color: #74d8c6; }
+    .cover h1 { max-width: 160mm; color: #fff; font-size: 34pt; }
+    .cover .subtitle { max-width: 160mm; color: #d4e4ee; }
+    .cover .topline { border-color: rgba(255,255,255,.25); }
+    .cover .brand, .cover .page-no { color: #d5e5ee; }
+    .cover .footer { border-color: rgba(255,255,255,.25); color: #d5e5ee; }
+    .cover-band { width: 32mm; height: 2mm; margin: 0 0 10mm; border-radius: 2mm; background: #61cdb7; }
+    .cover-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 17mm; }
+    .cover-stat { padding: 4mm; border: 1px solid rgba(255,255,255,.22); border-radius: 3mm; background: rgba(255,255,255,.07); }
+    .cover-stat strong { display: block; margin-bottom: 1mm; color: #fff; font-size: 12pt; }
+    .cover-stat span { color: #d5e5ee; font-size: 8.5pt; }
+    .callout { margin: 3mm 0; padding: 3mm 3.5mm; border-left: 1.2mm solid var(--teal); border-radius: 1mm; background: var(--mint); }
+    .callout.warn { border-color: #d5982e; background: var(--amber); }
+    .callout.danger { border-color: var(--red); background: var(--pale-red); }
+    .muted { color: var(--muted); }
+    .small { font-size: 8pt; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; }
+    .card { padding: 3mm; border: 1px solid var(--line); border-radius: 2.5mm; background: #fff; }
+    .card p:last-child { margin-bottom: 0; }
+    .card.tint { border-color: #cfe3e1; background: #f3faf8; }
+    .card.blue { border-color: #d4e4ef; background: var(--sky); }
+    .tag { display: inline-block; margin: 0 1mm 1mm 0; padding: 1mm 2mm; border-radius: 8mm; background: #edf3f7; color: #34576c; font-size: 7.5pt; font-weight: 700; }
+    .flow { display: flex; align-items: stretch; gap: 1.6mm; margin: 3mm 0; }
+    .flow .node { flex: 1; min-width: 0; padding: 2.4mm 1.8mm; border: 1px solid var(--line); border-radius: 2mm; background: #f8fafb; text-align: center; font-size: 7.8pt; }
+    .flow .node strong { display: block; margin-bottom: .6mm; color: var(--navy); font-size: 8.3pt; }
+    .flow .arrow { align-self: center; color: var(--teal); font-size: 13pt; font-weight: 800; }
+    .service-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2mm; }
+    .service { padding: 2.4mm 2.7mm; border: 1px solid var(--line); border-radius: 2mm; background: #fff; }
+    .service strong { color: var(--navy); }
+    .service .port { float: right; color: var(--teal); font-size: 7.5pt; font-weight: 700; }
+    table { width: 100%; margin: 2mm 0 3mm; border-collapse: collapse; font-size: 8pt; }
+    th { padding: 2mm; background: var(--navy); color: #fff; text-align: left; }
+    td { padding: 1.8mm 2mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+    tr:nth-child(even) td { background: #f7fafb; }
+    .json { margin: 2mm 0; padding: 3mm; border-radius: 2mm; background: #112b40; color: #e2edf3; font: 7.6pt/1.45 Consolas, "Courier New", monospace; white-space: pre-wrap; }
+    .label-row { display: flex; gap: 2mm; align-items: center; margin-bottom: 2mm; }
+    .label-row .label { min-width: 19mm; padding: 1mm; border-radius: 1mm; background: var(--navy); color: #fff; text-align: center; font-size: 7pt; font-weight: 700; }
+    .label-row .desc { color: var(--muted); font-size: 8pt; }
+    .stack { display: grid; grid-template-columns: 31mm 1fr; gap: 1.5mm 2.5mm; align-items: start; }
+    .stack-label { color: var(--teal); font-size: 8pt; font-weight: 800; }
+    .stack-desc { padding-bottom: 1mm; border-bottom: 1px solid #e8eef2; }
+    .terminal { margin: 2mm 0; padding: 3mm; border-radius: 2mm; background: #112b40; color: #e2edf3; font: 7.6pt/1.55 Consolas, "Courier New", monospace; }
+    .pill { display: inline-block; padding: 1mm 2mm; border-radius: 8mm; background: #eaf5f1; color: var(--green); font-size: 7.3pt; font-weight: 800; }
+    .columns { columns: 2; column-gap: 6mm; }
+    .columns li { break-inside: avoid; }
+    .footer-note { margin-top: 3mm; color: var(--muted); font-size: 7.5pt; }
+    @media screen {
+      .page { box-shadow: 0 2mm 8mm rgba(16,43,70,.15); }
+    }
+    @media print {
+      html, body { background: #fff; }
+      .page { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <section class="page cover">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">UPDATED SYSTEM DESIGN</span></div>
+    <p class="eyebrow">Architecture, workflow &amp; implementation guide</p>
+    <div class="cover-band"></div>
+    <h1>School Management<br>Application</h1>
+    <p class="subtitle">Updated design for the admissions-to-progress platform, aligned with the current High-Level Design and runnable Spring Boot starter.</p>
+    <div class="cover-grid">
+      <div class="cover-stat"><strong>Web</strong><span>HTML, CSS, JavaScript single-page portal with section tabs and visible API feedback</span></div>
+      <div class="cover-stat"><strong>Backend</strong><span>Java 21, Spring Boot, six domain services and an API gateway</span></div>
+      <div class="cover-stat"><strong>Design boundary</strong><span>Target architecture separated from what the in-memory starter implements today</span></div>
+      <div class="cover-stat"><strong>Updated</strong><span>Aligned with the current workspace HLD and README</span></div>
+    </div>
+    <div class="callout" style="margin-top:16mm;background:rgba(255,255,255,.1);border-color:#61cdb7;color:#fff">
+      <strong>Important:</strong> This is a functional prototype, not a production student-record system. It has no persistent database or authentication; use synthetic data only.
+    </div>
+    <div class="footer"><span>School Management Platform</span><span>1 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">01 · EXECUTIVE DESIGN</span></div>
+    <p class="eyebrow">01 / Executive overview</p>
+    <h2>One platform, six school domains</h2>
+    <p>The platform connects student registration, entrance assessment, section placement and tuition-ledger creation, transport, classroom operations, and academic progress. Parents, students, teachers, administrators, and transport staff use role-appropriate screens through a common API edge.</p>
+    <div class="grid-3">
+      <div class="card tint"><h3>Consistent enrollment</h3><p>Registration uses an idempotency key. Exam booking protects slot capacity. Placement and fee-ledger creation belong to one transaction boundary.</p></div>
+      <div class="card blue"><h3>Daily operations</h3><p>Schedules show online/offline mode, teacher attendance, and section-scoped homework. Transport changes use effective dates and capacity checks.</p></div>
+      <div class="card"><h3>Actionable progress</h3><p>Progress cards combine subject marks, percentages, historical trends, and teacher observations with improvement plans.</p></div>
+    </div>
+    <h3 style="margin-top:5mm">Architecture recommendation</h3>
+    <div class="callout"><strong>Keep clear domain boundaries.</strong> The codebase provides six separately runnable Spring Boot service modules. The current team can deploy these as microservices; a modular monolith remains a lower-operations alternative for a small first release. Avoid distributed database transactions in either approach.</div>
+    <div class="grid-2" style="margin-top:3mm">
+      <div class="card"><h3>Target design</h3><p>Service-owned relational data, broker events, an outbox for committed changes, identity and access control, private file storage, and read-optimized dashboards.</p></div>
+      <div class="card"><h3>Current starter</h3><p>Independent API processes and gateway, but in-memory demo data, synchronous assessment-to-placement HTTP, no authentication, and no broker/database integration.</p></div>
+    </div>
+    <h3 style="margin-top:5mm">Scope at a glance</h3>
+    <div class="label-row"><span class="label">ADMISSIONS</span><span class="desc">Application lifecycle, student/guardian records, verification, documents and duplicate protection</span></div>
+    <div class="label-row"><span class="label">ASSESSMENT</span><span class="desc">Exam slots, atomic capacity, bookings, score evaluation and notifications (provider integration is future work)</span></div>
+    <div class="label-row"><span class="label">PLACEMENT</span><span class="desc">Versioned tier-to-section/fee rules, enrollment and fee ledger; payment processing is not included</span></div>
+    <div class="label-row"><span class="label">TRANSPORT</span><span class="desc">Vehicles, route stops, student pickup, effective dates and capacity</span></div>
+    <div class="label-row"><span class="label">ACADEMICS</span><span class="desc">Monthly classes, attendance, modality and homework</span></div>
+    <div class="label-row"><span class="label">PROGRESS</span><span class="desc">Marks, progress cards, trends and faculty improvement notes</span></div>
+    <div class="callout warn" style="margin-top:4mm"><strong>Policy confirmation required:</strong> the source uses Grade A / Section A = 100,000 and Grade B / Section B = 150,000. INR and the 75% Grade A threshold are demo defaults; confirm currency, fees, grading, due dates, and taxes with the school.</div>
+    <div class="footer"><span>Updated from SchoolApplicationSystem-HLD.md and README.md</span><span>2 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">02 · SYSTEM ARCHITECTURE</span></div>
+    <p class="eyebrow">02 / System architecture</p>
+    <h2>Web clients meet domain APIs at the gateway</h2>
+    <p>All browser API calls use same-origin <code>/api/v1</code> routes. The gateway serves the static portal and routes requests to the matching Spring Boot service. Service boundaries below show the intended microservice topology.</p>
+    <div class="card blue">
+      <div class="flow">
+        <div class="node"><strong>Web portal</strong>Parent · faculty · admin<br>HTML / CSS / JS</div><span class="arrow">&rarr;</span>
+        <div class="node"><strong>Gateway :8080</strong>Static UI · route APIs<br>correlation logging</div><span class="arrow">&rarr;</span>
+        <div class="node"><strong>Domain APIs</strong>REST / JSON<br>versioned /api/v1</div>
+      </div>
+      <div class="service-grid">
+        <div class="service"><span class="port">:8081</span><strong>Admissions</strong><br>student and guardian registration</div>
+        <div class="service"><span class="port">:8082</span><strong>Assessment</strong><br>exam slots, bookings and evaluation</div>
+        <div class="service"><span class="port">:8083</span><strong>Placement &amp; Fee</strong><br>section enrollment and fee ledger</div>
+        <div class="service"><span class="port">:8084</span><strong>Transport</strong><br>vehicles, route stops and pickup</div>
+        <div class="service"><span class="port">:8085</span><strong>Academic Operations</strong><br>classes, attendance and homework</div>
+        <div class="service"><span class="port">:8086</span><strong>Progress</strong><br>marks, trends and teacher notes</div>
+      </div>
+    </div>
+    <h3 style="margin-top:4mm">Target production integrations</h3>
+    <div class="flow">
+      <div class="node"><strong>Identity</strong>OIDC / JWT<br>RBAC + record scope</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Relational data</strong>PostgreSQL<br>owned by service</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Event broker</strong>Kafka or RabbitMQ<br>outbox / idempotent consumers</div>
+    </div>
+    <div class="grid-3">
+      <div class="card"><h3>Read optimization</h3><p>Redis with short TTL, indexes/read replicas, or a dashboard projection. Cache is never the source of truth.</p></div>
+      <div class="card"><h3>Private files</h3><p>Object storage for admission documents and homework attachments; metadata remains with its owning service.</p></div>
+      <div class="card"><h3>External providers</h3><p>Email/SMS notifications and geocoding are integration points, not included provider implementations in this starter.</p></div>
+    </div>
+    <div class="callout warn" style="margin-top:4mm"><strong>Data ownership:</strong> in production, each service owns its database and changes are coordinated through APIs/events. Do not rely on cross-service foreign keys or distributed ACID transactions. The starter currently uses in-memory maps instead of these databases.</div>
+    <div class="footer"><span>Ports reflect the current local starter configuration</span><span>3 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">03 · UI &amp; WORKFLOWS</span></div>
+    <p class="eyebrow">03 / UI and end-to-end flows</p>
+    <h2>Selectable sections, visible outcomes</h2>
+    <p>The portal shows one functional area at a time: <strong>Admissions, Assessment, Transport, Academics, Progress</strong>, or <strong>API response</strong>. Keyboard arrows, Home, and End move between tabs. The page uses a global status banner so feedback remains visible even when the API console is hidden.</p>
+    <div class="grid-2">
+      <div class="card tint"><h3>When an action is submitted</h3><ol><li>Browser validates required fields.</li><li>A visible pending message appears.</li><li>The browser sends JSON through the gateway.</li><li>Success or failure appears in the status banner.</li><li>API response shows request, response, HTTP status, and correlation ID.</li></ol></div>
+      <div class="card"><h3>When validation fails</h3><p>Client-side required-field errors are displayed before any API call; API details explicitly say <em>No API request was sent</em>. Server-side validation and network errors show the HTTP result and offer a direct way to view API details.</p><p class="small muted">If assets appear stale, hard-refresh with Ctrl+F5. Check browser DevTools (F12): Console for JavaScript errors, Network for request and response.</p></div>
+    </div>
+    <h3 style="margin-top:4mm">Admissions to enrollment</h3>
+    <div class="flow">
+      <div class="node"><strong>1 · Register</strong>POST admissions<br>Idempotency-Key</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>2 · Reserve</strong>GET slots<br>POST booking</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>3 · Evaluate</strong>validate score<br>derive grade tier</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>4 · Place</strong>assign section<br>create fee ledger</div>
+    </div>
+    <p class="small">Lifecycle: DRAFT &rarr; SUBMITTED &rarr; EXAM_SCHEDULED &rarr; EVALUATED &rarr; ENROLLED. Capacity reservation must be atomic in production. Placement and fee-ledger creation stay in one local transaction.</p>
+    <h3 style="margin-top:3mm">Transport and classroom work</h3>
+    <div class="flow">
+      <div class="node"><strong>Address change</strong>validate student<br>select route stop</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Capacity &amp; date</strong>check seats<br>record effective date</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Dashboard</strong>monthly classes<br>attendance/homework</div>
+    </div>
+    <p>Pickup changes are effective-dated; do not silently alter a vehicle manifest in transit. Academic reads are scoped to the student's section and include online/offline modality and teacher attendance.</p>
+    <h3 style="margin-top:3mm">Progress flow</h3>
+    <div class="flow">
+      <div class="node"><strong>Subject marks</strong>obtained / max<br>percentage</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Faculty notes</strong>observation<br>action plan</div><span class="arrow">&rarr;</span>
+      <div class="node"><strong>Progress card</strong>history + trends<br>student-scoped view</div>
+    </div>
+    <div class="callout warn"><strong>Consistency note:</strong> the target design uses events and an outbox for cross-service handoffs. The current demo sends exam evaluation to Placement &amp; Fee using synchronous HTTP; it is not an event-driven production workflow.</div>
+    <div class="footer"><span>Frontend feedback is independent of the hidden API response panel</span><span>4 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">04 · APIS &amp; DATA</span></div>
+    <p class="eyebrow">04 / API contracts and core data</p>
+    <h2>JSON APIs by service boundary</h2>
+    <table>
+      <thead><tr><th>Service</th><th>Current starter endpoints</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Admissions</strong></td><td><code>POST /api/v1/admissions/students</code> (Idempotency-Key); <code>GET /api/v1/admissions/students/{studentId}</code></td></tr>
+        <tr><td><strong>Assessment</strong></td><td><code>GET /api/v1/exams/slots</code>; <code>POST /api/v1/exams/bookings</code>; <code>POST /api/v1/exams/{attemptId}/evaluate</code></td></tr>
+        <tr><td><strong>Placement/Fee</strong></td><td><code>GET /api/v1/enrollments/{studentId}</code>; <code>GET /api/v1/fees/ledgers/{studentId}</code></td></tr>
+        <tr><td><strong>Transport</strong></td><td><code>GET /api/v1/transport/stops</code>; <code>PUT /api/v1/transport/students/{studentId}/pickup</code>; <code>GET /api/v1/transport/students/{studentId}/pickup</code></td></tr>
+        <tr><td><strong>Academic</strong></td><td><code>POST /api/v1/academic/sessions</code>; <code>POST /api/v1/academic/homework</code>; <code>GET /api/v1/dashboard/monthly</code>; <code>GET /api/v1/sections/{id}/dashboard</code></td></tr>
+        <tr><td><strong>Progress</strong></td><td><code>POST /api/v1/students/{id}/progress-card/marks</code>; <code>POST /api/v1/students/{id}/progress-card/notes</code>; <code>GET /api/v1/students/{id}/progress-card</code></td></tr>
+      </tbody>
+    </table>
+    <div class="grid-2">
+      <div>
+        <h3>Registration request example</h3>
+        <div class="json">{
+  "academicYear": "2026-2027",
+  "student": {
+    "firstName": "Example",
+    "lastName": "Student",
+    "dateOfBirth": "2015-04-12"
+  },
+  "guardians": [{
+    "name": "Example Guardian",
+    "relationship": "parent",
+    "phone": "+10000000000",
+    "email": "guardian@example.test"
+  }]
+}</div>
+        <p class="small muted">Illustrative contract only. Required fields, consent, document requirements, and validation rules need school approval.</p>
+      </div>
+      <div>
+        <h3>Standard error response</h3>
+        <div class="json">{
+  "timestamp": "2025-01-01T10:00:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "student.firstName: must not be blank",
+  "path": "/api/v1/admissions/students"
+}</div>
+        <p class="small">HTTP validation/conflict errors are returned as JSON. The UI displays the message and offers API details, including the correlation ID for server-side lookup.</p>
+      </div>
+    </div>
+    <h3 style="margin-top:3mm">Core entities</h3>
+    <div class="grid-3">
+      <div class="card"><p><strong>Admissions</strong><br>Application, Student, Guardian</p><p><strong>Assessment</strong><br>ExamSlot, ExamAttempt, GradeRule</p></div>
+      <div class="card"><p><strong>Placement/Fee</strong><br>PlacementFeeRule, Enrollment, FeeLedger</p><p><strong>Transport</strong><br>Vehicle, RouteStop, StudentTransport</p></div>
+      <div class="card"><p><strong>Academic</strong><br>ClassSession, Attendance, Homework</p><p><strong>Progress</strong><br>SubjectMark, ProgressCard, FacultyNote</p></div>
+    </div>
+    <div class="callout" style="margin-top:3mm">Use decimal types for money, stable IDs for cross-service references, and a currency code confirmed by the school. Store uploaded files privately; do not place student files in public paths.</div>
+    <div class="footer"><span>API catalogue reflects the checked-in starter endpoints</span><span>5 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">05 · LOGGING &amp; SAFETY</span></div>
+    <p class="eyebrow">05 / Observability, security and operations</p>
+    <h2>See failures; keep student data out of logs</h2>
+    <div class="grid-2">
+      <div class="card tint"><h3>Request visibility</h3><ul><li>Gateway and services record method, path, status, duration, and correlation ID.</li><li>Browser generates <code>X-Correlation-ID</code>; gateway forwards it to the service and returns it in the response.</li><li>HTTP 4xx responses log as warnings; 5xx and unhandled errors log as errors.</li><li>UI API response shows the request ID for cross-log search.</li></ul></div>
+      <div class="card"><h3>Local log files</h3><p>When JARs run from project root, each service writes a separate file as well as console output:</p>      <div class="terminal">logs\api-gateway.log<br>logs\admissions-service.log<br>logs\assessment-service.log<br>logs\placement-fee-service.log<br>logs\transport-service.log<br>logs\academic-service.log<br>logs\progress-service.log</div><p class="small">10 MB per file; up to 14 days; 200 MB total cap. <code>logs\</code> is git-ignored.</p></div>
+    </div>
+    <div class="callout danger"><strong>Privacy:</strong> request bodies, student names, guardian phone/email, home addresses, and marks are not intentionally written to application logs. Do not enable payload logging for student information.</div>
+    <h3 style="margin-top:4mm">Security controls for production</h3>
+    <div class="grid-2">
+      <div class="card"><ul><li>OIDC/JWT authentication and least-privilege RBAC.</li><li>Authorize every read/write against school, student, section, and guardian relationship.</li><li>TLS in transit; encrypt sensitive databases and backups with managed keys.</li><li>Private object storage, short-lived file links, and upload validation.</li></ul></div>
+      <div class="card"><ul><li>Audit sensitive score, fee, and pickup changes with actor and time.</li><li>Keep secrets out of browser bundles, logs, URLs, and source control.</li><li>Rate-limit public intake and validate all payloads.</li><li>Define retention, restore tests, RPO/RTO, uptime, and latency goals.</li></ul></div>
+    </div>
+    <h3 style="margin-top:4mm">Check an issue locally</h3>
+    <ol><li>On the page, read the status banner; click <strong>View API details</strong>.</li><li>Press F12; inspect Console for JavaScript errors and Network for request/response.</li><li>Copy the correlation ID and search it in <code>logs\api-gateway.log</code>, then the owning service log.</li><li>If UI assets look old, hard refresh with Ctrl+F5; verify the gateway is serving the updated versioned JS/CSS files.</li></ol>
+    <div class="footer"><span>Correlate by request ID; never diagnose by logging student payloads</span><span>6 / 7</span></div>
+  </section>
+
+  <section class="page">
+    <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">06 · RUN &amp; ROADMAP</span></div>
+    <p class="eyebrow">06 / Local run, gaps and next steps</p>
+    <h2>Run the starter on localhost</h2>
+    <p>Prerequisites: JDK 21 and Maven 3.9+. Build from the project root:</p>
+    <div class="terminal">mvn clean package -DskipTests</div>
+    <p>Run each JAR in a separate terminal from the project root; keep all seven running:</p>
+    <div class="terminal">java -jar services\admissions-service\target\admissions-service-0.1.0-SNAPSHOT.jar<br>java -jar services\assessment-service\target\assessment-service-0.1.0-SNAPSHOT.jar<br>java -jar services\placement-fee-service\target\placement-fee-service-0.1.0-SNAPSHOT.jar<br>java -jar services\transport-service\target\transport-service-0.1.0-SNAPSHOT.jar<br>java -jar services\academic-service\target\academic-service-0.1.0-SNAPSHOT.jar<br>java -jar services\progress-service\target\progress-service-0.1.0-SNAPSHOT.jar<br>java -jar gateway\target\api-gateway-0.1.0-SNAPSHOT.jar</div>
+    <p>Open <strong>http://localhost:8080</strong>. Try Admissions &rarr; Assessment &rarr; evaluation, then Transport, Academics, and Progress. API examples are in <code>requests\school-api.http</code>.</p>
+    <h3 style="margin-top:3mm">What is implemented vs. production work</h3>
+    <table>
+      <thead><tr><th>In the current starter</th><th>Required before production</th></tr></thead>
+      <tbody>
+        <tr><td>Tabbed UI; JSON forms; visible status/errors; API response console</td><td>Real user authentication, role/tenant authorization, accessibility/security review</td></tr>
+        <tr><td>Six Spring Boot APIs; basic validation and in-memory demo records</td><td>PostgreSQL per service, migrations, durable transactions, backups, restore tests</td></tr>
+        <tr><td>Correlation IDs and rolling logs; synchronous exam-to-placement call</td><td>Broker + transactional outbox, idempotent consumers, retries/DLQ, alerts/traces</td></tr>
+        <tr><td>Sample exam slots/stops, demo fees, Grade A threshold and INR default</td><td>School-confirmed rules, actual provider integrations, geocoding and notification flows</td></tr>
+      </tbody>
+    </table>
+    <h3 style="margin-top:3mm">Decisions to confirm</h3>
+    <div class="columns">
+      <ul><li>Single school or multi-tenant?</li><li>Currency, fee schedule, due dates, payment scope?</li><li>Assessment thresholds and section capacity?</li><li>Exam cancellation/rescheduling policy?</li><li>Required guardian consent and retention rules?</li><li>Transport radius, effective dates, and map provider?</li><li>Peak users, uptime and recovery targets?</li></ul>
+    </div>
+    <div class="callout warn"><strong>Prototype data is volatile.</strong> The service stores data in memory; records disappear on restart and do not work correctly across replicas. No real student or guardian data should be entered.</div>
+    <p class="footer-note">Companion references: SchoolApplicationSystem-HLD.md (target architecture and detailed flows) and README.md (build/run instructions, endpoints, troubleshooting, and limitations). The updated PDF is a design summary, not a replacement for the implementation guide.</p>
+    <div class="footer"><span>Updated design summary · verify school policies before deployment</span><span>7 / 7</span></div>
+  </section>
+</body>
+</html>

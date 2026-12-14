@@ -1,0 +1,130 @@
+@baseUrl = http://localhost:8080
+
+### 1. Register a student
+# @name registerStudent
+POST {{baseUrl}}/api/v1/admissions/students
+Content-Type: application/json
+Idempotency-Key: demo-registration-001
+
+{
+  "academicYear": "2026-2027",
+  "student": {
+    "firstName": "Taylor",
+    "lastName": "Example",
+    "dateOfBirth": "2015-04-12"
+  },
+  "guardians": [
+    {
+      "name": "Alex Example",
+      "relationship": "parent",
+      "phone": "+10000000000",
+      "email": "guardian@example.test"
+    }
+  ]
+}
+
+###
+@studentId = {{registerStudent.response.body.studentId}}
+
+### 2. List exam slots
+GET {{baseUrl}}/api/v1/exams/slots
+
+### 3. Book a demo slot
+# @name bookExam
+POST {{baseUrl}}/api/v1/exams/bookings
+Content-Type: application/json
+
+{
+  "studentId": "{{studentId}}",
+  "academicYear": "2026-2027",
+  "slotId": "SLOT-001"
+}
+
+###
+@attemptId = {{bookExam.response.body.attemptId}}
+
+### 4. Evaluate the exam and trigger placement plus fee-ledger creation
+POST {{baseUrl}}/api/v1/exams/{{attemptId}}/evaluate
+Content-Type: application/json
+
+{
+  "score": 82,
+  "maxScore": 100
+}
+
+### 5. Read enrollment
+GET {{baseUrl}}/api/v1/enrollments/{{studentId}}
+
+### 6. Read fee ledger
+GET {{baseUrl}}/api/v1/fees/ledgers/{{studentId}}
+
+### 7. List transport stops
+GET {{baseUrl}}/api/v1/transport/stops
+
+### 8. Assign a pickup point
+PUT {{baseUrl}}/api/v1/transport/students/{{studentId}}/pickup
+Content-Type: application/json
+
+{
+  "homeAddress": "100 Example Street",
+  "stopId": "STOP-001",
+  "effectiveFrom": "2026-12-20"
+}
+
+### 9. Publish an online class session
+POST {{baseUrl}}/api/v1/academic/sessions
+Content-Type: application/json
+
+{
+  "sectionId": "Section A",
+  "subject": "Mathematics",
+  "teacherId": "TEACHER-001",
+  "date": "2026-12-20",
+  "startTime": "09:00:00",
+  "deliveryMode": "ONLINE",
+  "meetingUrl": "https://example.test/class",
+  "classroom": null,
+  "teacherAttendance": "PRESENT"
+}
+
+### 10. Publish homework
+POST {{baseUrl}}/api/v1/academic/homework
+Content-Type: application/json
+
+{
+  "sectionId": "Section A",
+  "subject": "Mathematics",
+  "title": "Practice set",
+  "dueDate": "2026-12-25",
+  "attachmentLinks": []
+}
+
+### 11. Read a section dashboard
+GET {{baseUrl}}/api/v1/dashboard/monthly?section_id=Section%20A&month=2026-12
+
+### 12. Add marks
+POST {{baseUrl}}/api/v1/students/{{studentId}}/progress-card/marks
+Content-Type: application/json
+
+{
+  "examName": "Unit Test 1",
+  "academicYear": "2026-2027",
+  "subject": "Mathematics",
+  "examDate": "2026-12-20",
+  "marksObtained": 42,
+  "maxMarks": 50
+}
+
+### 13. Add a faculty improvement note
+POST {{baseUrl}}/api/v1/students/{{studentId}}/progress-card/notes
+Content-Type: application/json
+
+{
+  "examId": "EXAM-001",
+  "subjectId": "MATH",
+  "observation": "Shows good understanding of number operations.",
+  "actionPlan": "Practice multi-step word problems twice a week."
+}
+
+### 14. Read the progress card
+GET {{baseUrl}}/api/v1/students/{{studentId}}/progress-card

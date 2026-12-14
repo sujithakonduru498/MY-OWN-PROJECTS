@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="School management API demonstration portal">
+  <title>School Management Portal</title>
+  <link rel="stylesheet" href="/styles.css?v=5">
+  <script src="/app.js?v=5" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">SCHOOL MANAGEMENT PLATFORM</p>
+      <h1>School operations</h1>
+    </div>
+    <span class="environment">LOCAL DEMO</span>
+  </header>
+
+  <main>
+    <section class="notice">
+      <strong>Prototype data only.</strong>
+      The demo stores records in memory and has no authentication.
+    </section>
+
+    <div id="app-status" class="status-banner" role="status" aria-live="polite" hidden>
+      <span id="app-status-message"></span>
+      <button id="show-api-response" type="button" class="button-secondary" hidden>View API details</button>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="School operations">
+      <button id="tab-admissions" type="button" role="tab" aria-controls="admissions" aria-selected="true">Admissions</button>
+      <button id="tab-assessment" type="button" role="tab" aria-controls="assessment" aria-selected="false" tabindex="-1">Assessment</button>
+      <button id="tab-transport" type="button" role="tab" aria-controls="transport" aria-selected="false" tabindex="-1">Transport</button>
+      <button id="tab-academics" type="button" role="tab" aria-controls="academics" aria-selected="false" tabindex="-1">Academics</button>
+      <button id="tab-progress" type="button" role="tab" aria-controls="progress" aria-selected="false" tabindex="-1">Progress</button>
+      <button id="tab-api-console" type="button" role="tab" aria-controls="api-console" aria-selected="false" tabindex="-1">API response</button>
+    </nav>
+
+    <section class="layout">
+      <div class="workspace">
+        <section class="panel" id="admissions" role="tabpanel" aria-labelledby="tab-admissions" tabindex="0">
+          <div class="panel-heading">
+            <div><p class="eyebrow">01 / ADMISSIONS</p><h2>Register a student</h2></div>
+            <span class="tag">POST /admissions/students</span>
+          </div>
+          <form id="registration-form" class="form-grid">
+            <label>Academic year<input name="academicYear" value="2026-2027" required></label>
+            <label>Student first name<input name="firstName" required></label>
+            <label>Student last name<input name="lastName" required></label>
+            <label>Date of birth<input name="dateOfBirth" type="date" required></label>
+            <label>Guardian name<input name="guardianName" required></label>
+            <label>Relationship<input name="relationship" value="parent" required></label>
+            <label>Guardian phone<input name="phone" type="tel" required></label>
+            <label>Guardian email<input name="email" type="email" required></label>
+            <button type="submit">Create application</button>
+          </form>
+        </section>
+
+        <section class="panel" id="assessment" role="tabpanel" aria-labelledby="tab-assessment" tabindex="0" hidden>
+          <div class="panel-heading">
+            <div><p class="eyebrow">02 / ASSESSMENT</p><h2>Book and evaluate an exam</h2></div>
+            <span class="tag">/exams/*</span>
+          </div>
+          <div class="inline-actions">
+            <button id="load-slots" class="button-secondary" type="button">Load available slots</button>
+            <span class="muted">Demo slots are generated when the assessment service starts.</span>
+          </div>
+          <form id="booking-form" class="form-grid">
+            <label>Student ID<input name="studentId" data-student-id required></label>
+            <label>Academic year<input name="academicYear" value="2026-2027" required></label>
+            <label class="wide">Exam slot<select name="slotId" id="slot-select" required><option value="">Load slots first</option></select></label>
+            <button type="submit">Book exam</button>
+          </form>
+          <form id="evaluation-form" class="form-grid compact">
+            <label>Attempt ID<input name="attemptId" id="attempt-id" required></label>
+            <label>Score<input name="score" type="number" min="0" step="0.01" value="80" required></label>
+            <label>Maximum score<input name="maxScore" type="number" min="0.01" step="0.01" value="100" required></label>
+            <button type="submit">Evaluate and place</button>
+          </form>
+          <p class="muted">The demo uses a configurable 75% Grade A threshold. Confirm the
+            actual grading rules before production. Evaluation calls Placement &amp; Fee
+            synchronously in this starter.</p>
+        </section>
+
+        <section class="panel" id="transport" role="tabpanel" aria-labelledby="tab-transport" tabindex="0" hidden>
+          <div class="panel-heading">
+            <div><p class="eyebrow">03 / TRANSPORT</p><h2>Update pickup assignment</h2></div>
+            <span class="tag">PUT /transport/students/{id}/pickup</span>
+          </div>
+          <div class="inline-actions">
+            <button id="load-stops" class="button-secondary" type="button">Load route stops</button>
+          </div>
+          <form id="pickup-form" class="form-grid">
+            <label>Student ID<input name="studentId" data-student-id required></label>
+            <label>Effective from<input name="effectiveFrom" id="effective-from" type="date" required></label>
+            <label class="wide">Home address<input name="homeAddress" required></label>
+            <label class="wide">Pickup stop<select name="stopId" id="stop-select" required><option value="">Load stops first</option></select></label>
+            <button type="submit">Save pickup</button>
+          </form>
+        </section>
+
+        <section class="panel" id="academics" role="tabpanel" aria-labelledby="tab-academics" tabindex="0" hidden>
+          <div class="panel-heading">
+            <div><p class="eyebrow">04 / ACADEMIC OPERATIONS</p><h2>Classes and homework</h2></div>
+            <span class="tag">POST /academic/*</span>
+          </div>
+          <form id="session-form" class="form-grid">
+            <h3 class="wide">Publish a class session</h3>
+            <label>Section ID<input name="sectionId" value="SECTION-A" required></label>
+            <label>Subject<input name="subject" required></label>
+            <label>Teacher ID<input name="teacherId" required></label>
+            <label>Date<input name="date" type="date" required></label>
+            <label>Start time<input name="startTime" type="time" required></label>
+            <label>Delivery mode<select name="deliveryMode"><option>ONLINE</option><option>OFFLINE</option></select></label>
+            <label>Meeting URL<input name="meetingUrl" type="url"></label>
+            <label>Classroom<input name="classroom"></label>
+            <label>Teacher attendance<select name="teacherAttendance"><option>PRESENT</option><option>SUBSTITUTE_ASSIGNED</option><option>ABSENT</option></select></label>
+            <button type="submit">Publish session</button>
+          </form>
+          <form id="homework-form" class="form-grid compact">
+            <h3 class="wide">Publish homework</h3>
+            <label>Section ID<input name="sectionId" value="SECTION-A" required></label>
+            <label>Subject<input name="subject" required></label>
+            <label>Title<input name="title" required></label>
+            <label>Due date<input name="dueDate" type="date" required></label>
+            <button type="submit">Publish homework</button>
+          </form>
+          <form id="dashboard-form" class="form-grid compact">
+            <h3 class="wide">Read monthly dashboard</h3>
+            <label>Section ID<input name="sectionId" value="SECTION-A" required></label>
+            <label>Month<input name="month" type="month" required></label>
+            <button type="submit">Load dashboard</button>
+          </form>
+        </section>
+
+        <section class="panel" id="progress" role="tabpanel" aria-labelledby="tab-progress" tabindex="0" hidden>
+          <div class="panel-heading">
+            <div><p class="eyebrow">05 / PROGRESS</p><h2>Marks, notes and progress card</h2></div>
+            <span class="tag">/students/{id}/progress-card</span>
+          </div>
+          <form id="mark-form" class="form-grid">
+            <label>Student ID<input name="studentId" data-student-id required></label>
+            <label>Exam name<input name="examName" required></label>
+            <label>Academic year<input name="academicYear" value="2026-2027" required></label>
+            <label>Subject<input name="subject" required></label>
+            <label>Exam date<input name="examDate" type="date" required></label>
+            <label>Marks obtained<input name="marksObtained" type="number" min="0" step="0.01" required></label>
+            <label>Maximum marks<input name="maxMarks" type="number" min="0.01" step="0.01" required></label>
+            <button type="submit">Save marks</button>
+          </form>
+          <form id="note-form" class="form-grid compact">
+            <label>Student ID<input name="studentId" data-student-id required></label>
+            <label>Exam ID<input name="examId" required></label>
+            <label>Subject ID<input name="subjectId" required></label>
+            <label>Observation<input name="observation" required></label>
+            <label class="wide">Action plan<textarea name="actionPlan" rows="2" required></textarea></label>
+            <button type="submit">Save faculty note</button>
+          </form>
+          <form id="progress-form" class="form-grid compact">
+            <label class="wide">Student ID<input name="studentId" data-student-id required></label>
+            <button type="submit">Load progress card</button>
+          </form>
+        </section>
+      </div>
+
+      <aside class="panel console" id="api-console" role="tabpanel" aria-labelledby="tab-api-console" tabindex="0" hidden>
+        <div class="panel-heading">
+          <div><p class="eyebrow">API CONSOLE</p><h2>Latest request / response</h2></div>
+          <button id="clear-output" class="button-secondary" type="button">Clear</button>
+        </div>
+        <p id="connection-status" class="muted">Requests use this page's origin at <code>/api/v1</code>.</p>
+        <pre id="api-output" aria-live="polite">Ready. Submit a form or load a list to inspect its JSON request and response.</pre>
+        <div class="snapshot">
+          <div class="snapshot-heading">
+            <h3>Student snapshot</h3>
+            <button id="load-snapshot" class="button-secondary" type="button">Fetch student records</button>
+          </div>
+          <label>Student ID<input id="snapshot-student-id" data-student-id placeholder="Created student ID"></label>
+          <pre id="snapshot-output">Enrollment, fee ledger, progress card and pickup assignment will appear here.</pre>
+        </div>
+      </aside> 
+    </section>
+  </main>
+
+  <footer>
+    <span>School Management Platform · API demo</span>
+    <span>HTML · CSS · JavaScript · Spring Boot</span>
+  </footer>
+</body>
+</html>
