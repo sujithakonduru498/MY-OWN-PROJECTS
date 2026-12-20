@@ -1,5 +1,6 @@
 "use strict";
 
+const API_BASE_URL = (window.SCHOOL_API_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
 const output = document.getElementById("api-output");
 const snapshotOutput = document.getElementById("snapshot-output");
 const appStatus = document.getElementById("app-status");
@@ -102,6 +103,13 @@ function displayResult(title, method, path, requestBody, status, responseBody) {
   ].join("\n");
 }
 
+function gatewayApiUrl(path) {
+  if (!path.startsWith("/api/v1/")) {
+    throw new Error("Browser API requests must use the gateway's /api/v1 routes.");
+  }
+  return `${API_BASE_URL}${path}`;
+}
+
 async function apiRequest(title, method, path, requestBody, headers = {}) {
   setAppStatus(`${title}: sending request...`, "pending");
   const correlationId = window.crypto && typeof window.crypto.randomUUID === "function"
@@ -118,7 +126,7 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
   let response;
   let responseBody;
   try {
-    response = await fetch(path, options);
+    response = await fetch(gatewayApiUrl(path), options);
     const text = await response.text();
     try {
       responseBody = text ? JSON.parse(text) : null;
@@ -126,7 +134,10 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
       responseBody = text;
     }
   } catch (error) {
-    responseBody = { message: error.message, hint: "Confirm that the API gateway is running at this page's origin." };
+    responseBody = {
+      message: error.message,
+      hint: `Confirm that the API gateway is running at ${API_BASE_URL} and allows this frontend origin.`
+    };
     displayResult(title, method, path, requestBody, {
       status: "network error",
       correlationId

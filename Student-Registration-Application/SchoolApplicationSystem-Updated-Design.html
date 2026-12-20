@@ -115,7 +115,7 @@
     <h1>School Management<br>Application</h1>
     <p class="subtitle">Updated design for the admissions-to-progress platform, aligned with the current High-Level Design and runnable Spring Boot starter.</p>
     <div class="cover-grid">
-      <div class="cover-stat"><strong>Web</strong><span>HTML, CSS, JavaScript single-page portal with section tabs and visible API feedback</span></div>
+      <div class="cover-stat"><strong>Web</strong><span>Standalone FrontEnd HTML/CSS/JavaScript portal with section tabs and visible API feedback</span></div>
       <div class="cover-stat"><strong>Backend</strong><span>Java 21, Spring Boot, six domain services and an API gateway</span></div>
       <div class="cover-stat"><strong>Design boundary</strong><span>Target architecture separated from what the in-memory starter implements today</span></div>
       <div class="cover-stat"><strong>Updated</strong><span>Aligned with the current workspace HLD and README</span></div>
@@ -157,11 +157,11 @@
     <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">02 · SYSTEM ARCHITECTURE</span></div>
     <p class="eyebrow">02 / System architecture</p>
     <h2>Web clients meet domain APIs at the gateway</h2>
-    <p>All browser API calls use same-origin <code>/api/v1</code> routes. The gateway serves the static portal and routes requests to the matching Spring Boot service. Service boundaries below show the intended microservice topology.</p>
+    <p>The standalone <code>FrontEnd/</code> is hosted separately from the API gateway. Its JavaScript sends every browser API request to the configured gateway base URL and uses only <code>/api/v1</code> routes. The gateway applies a configured exact-origin CORS allowlist and routes requests to the matching Spring Boot service; browser code never calls service URLs directly.</p>
     <div class="card blue">
       <div class="flow">
         <div class="node"><strong>Web portal</strong>Parent · faculty · admin<br>HTML / CSS / JS</div><span class="arrow">&rarr;</span>
-        <div class="node"><strong>Gateway :8080</strong>Static UI · route APIs<br>correlation logging</div><span class="arrow">&rarr;</span>
+        <div class="node"><strong>Gateway :8080</strong>Route APIs · CORS allowlist<br>correlation logging</div><span class="arrow">&rarr;</span>
         <div class="node"><strong>Domain APIs</strong>REST / JSON<br>versioned /api/v1</div>
       </div>
       <div class="service-grid">
@@ -184,7 +184,8 @@
       <div class="card"><h3>Private files</h3><p>Object storage for admission documents and homework attachments; metadata remains with its owning service.</p></div>
       <div class="card"><h3>External providers</h3><p>Email/SMS notifications and geocoding are integration points, not included provider implementations in this starter.</p></div>
     </div>
-    <div class="callout warn" style="margin-top:4mm"><strong>Data ownership:</strong> in production, each service owns its database and changes are coordinated through APIs/events. Do not rely on cross-service foreign keys or distributed ACID transactions. The starter currently uses in-memory maps instead of these databases.</div>
+    <div class="callout warn" style="margin-top:4mm"><strong>Browser boundary:</strong> static hosting and API gateway are separate origins in local development. Allow only trusted frontend origins in <code>CORS_ALLOWED_ORIGINS</code>; CORS does not authenticate users. The gateway is the only browser-to-service entry point.</div>
+    <div class="callout" style="margin-top:3mm"><strong>Data ownership:</strong> in production, each service owns its database and changes are coordinated through APIs/events. Do not rely on cross-service foreign keys or distributed ACID transactions. The starter currently uses in-memory maps instead of these databases.</div>
     <div class="footer"><span>Ports reflect the current local starter configuration</span><span>3 / 7</span></div>
   </section>
 
@@ -293,7 +294,7 @@
       <div class="card"><ul><li>Audit sensitive score, fee, and pickup changes with actor and time.</li><li>Keep secrets out of browser bundles, logs, URLs, and source control.</li><li>Rate-limit public intake and validate all payloads.</li><li>Define retention, restore tests, RPO/RTO, uptime, and latency goals.</li></ul></div>
     </div>
     <h3 style="margin-top:4mm">Check an issue locally</h3>
-    <ol><li>On the page, read the status banner; click <strong>View API details</strong>.</li><li>Press F12; inspect Console for JavaScript errors and Network for request/response.</li><li>Copy the correlation ID and search it in <code>logs\api-gateway.log</code>, then the owning service log.</li><li>If UI assets look old, hard refresh with Ctrl+F5; verify the gateway is serving the updated versioned JS/CSS files.</li></ol>
+    <ol><li>On the page, read the status banner; click <strong>View API details</strong>.</li><li>Press F12; inspect Console for JavaScript errors and Network for request/response.</li><li>Confirm API requests target the configured gateway and use <code>/api/v1/</code>; never use backend service ports from the browser.</li><li>For CORS errors, check the frontend origin against <code>CORS_ALLOWED_ORIGINS</code>. If assets look old, hard refresh the independently hosted <code>FrontEnd/</code> files.</li><li>Copy the correlation ID and search it in <code>logs\api-gateway.log</code>, then the owning service log.</li></ol>
     <div class="footer"><span>Correlate by request ID; never diagnose by logging student payloads</span><span>6 / 7</span></div>
   </section>
 
@@ -301,16 +302,16 @@
     <div class="topline"><span class="brand">SCHOOL MANAGEMENT PLATFORM</span><span class="page-no">06 · RUN &amp; ROADMAP</span></div>
     <p class="eyebrow">06 / Local run, gaps and next steps</p>
     <h2>Run the starter on localhost</h2>
-    <p>Prerequisites: JDK 21 and Maven 3.9+. Build from the project root:</p>
-    <div class="terminal">mvn clean package -DskipTests</div>
-    <p>Run each JAR in a separate terminal from the project root; keep all seven running:</p>
-    <div class="terminal">java -jar services\admissions-service\target\admissions-service-0.1.0-SNAPSHOT.jar<br>java -jar services\assessment-service\target\assessment-service-0.1.0-SNAPSHOT.jar<br>java -jar services\placement-fee-service\target\placement-fee-service-0.1.0-SNAPSHOT.jar<br>java -jar services\transport-service\target\transport-service-0.1.0-SNAPSHOT.jar<br>java -jar services\academic-service\target\academic-service-0.1.0-SNAPSHOT.jar<br>java -jar services\progress-service\target\progress-service-0.1.0-SNAPSHOT.jar<br>java -jar gateway\target\api-gateway-0.1.0-SNAPSHOT.jar</div>
-    <p>Open <strong>http://localhost:8080</strong>. Try Admissions &rarr; Assessment &rarr; evaluation, then Transport, Academics, and Progress. API examples are in <code>requests\school-api.http</code>.</p>
+    <p>Prerequisites: JDK 21 and Maven 3.9+. From the project root, build all service and gateway JARs:</p>
+    <div class="terminal">scripts\build-jars.bat</div>
+    <p>Launch all six services, the gateway, and the standalone frontend in separate windows:</p>
+    <div class="terminal">scripts\run-all.bat</div>
+    <p>Wait for startup to finish and keep the service windows open. Individual launchers are available in <code>scripts\</code> for each service, the gateway, and frontend. Open <strong>http://localhost:5500</strong>. The portal defaults to gateway <strong>http://localhost:8080</strong>; configure other gateway origins in <code>FrontEnd\config.js</code> and allow the frontend's exact origin using <code>CORS_ALLOWED_ORIGINS</code>. Try Admissions &rarr; Assessment &rarr; evaluation, then Transport, Academics, and Progress. API examples are in <code>requests\school-api.http</code>.</p>
     <h3 style="margin-top:3mm">What is implemented vs. production work</h3>
     <table>
       <thead><tr><th>In the current starter</th><th>Required before production</th></tr></thead>
       <tbody>
-        <tr><td>Tabbed UI; JSON forms; visible status/errors; API response console</td><td>Real user authentication, role/tenant authorization, accessibility/security review</td></tr>
+        <tr><td>Separate static FrontEnd; gateway-only browser API calls; configurable CORS allowlist; visible errors/API console</td><td>Real user authentication, role/tenant authorization, accessibility/security review</td></tr>
         <tr><td>Six Spring Boot APIs; basic validation and in-memory demo records</td><td>PostgreSQL per service, migrations, durable transactions, backups, restore tests</td></tr>
         <tr><td>Correlation IDs and rolling logs; synchronous exam-to-placement call</td><td>Broker + transactional outbox, idempotent consumers, retries/DLQ, alerts/traces</td></tr>
         <tr><td>Sample exam slots/stops, demo fees, Grade A threshold and INR default</td><td>School-confirmed rules, actual provider integrations, geocoding and notification flows</td></tr>

@@ -1,9 +1,11 @@
 # School Management Platform
 
 This repository is a runnable **microservice API and web-client starter** based on
-[SchoolApplicationSystem-HLD.md](./SchoolApplicationSystem-HLD.md). It includes a static
+[SchoolApplicationSystem-HLD.md](./SchoolApplicationSystem-HLD.md). It includes a standalone
 HTML/CSS/JavaScript demo portal, an API gateway, and six independently runnable Spring Boot
-services.
+services. The [updated design source](./SchoolApplicationSystem-Updated-Design.html) and its
+[PDF presentation](./School%20Application%20System%20Design%20Presentation%20-%20Updated.pdf)
+describe the separate frontend, gateway CORS policy, and browser request flow.
 
 ## Project layout
 
@@ -11,8 +13,12 @@ services.
 .
 ├── pom.xml
 ├── platform-common/                 Shared API error response and validation
-├── gateway/                         Port 8080; static client and API reverse proxy
-│   └── src/main/resources/static/   index.html, styles.css, app.js
+├── FrontEnd/                        Standalone static portal (HTML, CSS, JavaScript)
+│   ├── config.js                    API gateway base URL
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
+├── gateway/                         Port 8080; API reverse proxy and CORS policy
 ├── services/
 │   ├── admissions-service/          Port 8081
 │   ├── assessment-service/          Port 8082
@@ -20,37 +26,52 @@ services.
 │   ├── transport-service/           Port 8084
 │   ├── academic-service/            Port 8085
 │   └── progress-service/            Port 8086
+├── scripts/                         Windows build and launch .bat files
 └── requests/
     └── school-api.http              Example end-to-end REST requests
 ```
 
-Each service owns its controllers, request/response records, and domain logic. The gateway
-serves the browser app and forwards `/api/v1` calls to the correct service, so the client
-uses same-origin URLs.
+Each service owns its controllers, request/response records, and domain logic. The frontend
+is hosted independently from the gateway. Its JavaScript sends every API request to the
+configured gateway base URL; the gateway routes `/api/v1` requests to the correct service.
+The browser never calls backend service URLs directly.
 
 ## Run locally
 
 Requirements: JDK 21 and Maven 3.9 or newer. Run commands from the project root.
 
-Build all modules:
+Build all module JARs (including the six services and gateway):
 
 ```powershell
-mvn -DskipTests package
+scripts\build-jars.bat
 ```
 
-Start each JAR in a separate terminal from the project root:
+This runs `mvn clean package`. Alternatively, run `mvn clean package` from the project root.
+
+To launch all six services, the gateway, and the standalone frontend in separate windows:
 
 ```powershell
-java -jar services\admissions-service\target\admissions-service-0.1.0-SNAPSHOT.jar
-java -jar services\assessment-service\target\assessment-service-0.1.0-SNAPSHOT.jar
-java -jar services\placement-fee-service\target\placement-fee-service-0.1.0-SNAPSHOT.jar
-java -jar services\transport-service\target\transport-service-0.1.0-SNAPSHOT.jar
-java -jar services\academic-service\target\academic-service-0.1.0-SNAPSHOT.jar
-java -jar services\progress-service\target\progress-service-0.1.0-SNAPSHOT.jar
-java -jar gateway\target\api-gateway-0.1.0-SNAPSHOT.jar
+scripts\run-all.bat
 ```
 
-Then open `http://localhost:8080`. Use the portal to register a demo student, load exam
+Wait for the service windows to finish starting before using the portal. Keep those
+windows open while the application is running. To start only one component, run its
+individual launcher from `scripts\`: `run-admissions-service.bat`,
+`run-assessment-service.bat`, `run-placement-fee-service.bat`,
+`run-transport-service.bat`, `run-academic-service.bat`, `run-progress-service.bat`,
+`run-api-gateway.bat`, or `run-frontend.bat`. Build the JARs first with
+`build-jars.bat`; the service launchers report a missing JAR rather than attempting to
+build it themselves.
+
+Open `http://localhost:5500`. The frontend defaults to the API gateway at
+`http://localhost:8080`, not to an individual microservice. To point it at another gateway,
+update `FrontEnd\config.js`. If the frontend uses a different origin, add that exact origin
+to the gateway's `CORS_ALLOWED_ORIGINS` comma-separated environment variable. The gateway
+defaults to common local development origins (`localhost`/`127.0.0.1` on ports 3000, 5500,
+and 5173), allows API methods/headers needed by the UI, and does not allow credentials or
+wildcard origins. Keep this list restricted to trusted frontend origins.
+
+Use the portal to register a demo student, load exam
 slots, book a slot, and evaluate the attempt. Evaluation creates the placement and fee
 ledger; the student ID can also be used to explore transport, academic, and progress APIs.
 The [REST request collection](./requests/school-api.http) can be used with the VS Code
@@ -66,15 +87,17 @@ variables when running services separately:
 | `ASSESSMENT_PLACEMENT_SERVICE_URL` | `http://localhost:8083` (assessment service) |
 | `GRADE_A_MIN_PERCENT` | `75` |
 | `PLACEMENT_CURRENCY` | `INR` |
-| `ADMISSIONS_SERVICE_URL` | `http://localhost:8081` (gateway) |
-| `ASSESSMENT_SERVICE_URL` | `http://localhost:8082` (gateway) |
-| `PLACEMENT_SERVICE_URL` | `http://localhost:8083` (gateway) |
-| `TRANSPORT_SERVICE_URL` | `http://localhost:8084` (gateway) |
-| `ACADEMIC_SERVICE_URL` | `http://localhost:8085` (gateway) |
-| `PROGRESS_SERVICE_URL` | `http://localhost:8086` (gateway) |
+| `ADMISSIONS_SERVICE_URL` | `http://localhost:8081` (gateway upstream) |
+| `ASSESSMENT_SERVICE_URL` | `http://localhost:8082` (gateway upstream) |
+| `PLACEMENT_SERVICE_URL` | `http://localhost:8083` (gateway upstream) |
+| `TRANSPORT_SERVICE_URL` | `http://localhost:8084` (gateway upstream) |
+| `ACADEMIC_SERVICE_URL` | `http://localhost:8085` (gateway upstream) |
+| `PROGRESS_SERVICE_URL` | `http://localhost:8086` (gateway upstream) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` |
 
-In a container deployment, set each URL to the placement service's network hostname as
-reachable from the assessment service and gateway respectively.
+The `*_SERVICE_URL` values are gateway-to-service upstreams; they are not browser endpoints.
+In a container deployment, set each URL to the matching service's network hostname. Configure
+`CORS_ALLOWED_ORIGINS` with the exact deployed frontend origin(s), without `*`.
 
 ## View request errors and service logs
 
@@ -83,8 +106,10 @@ reachable from the assessment service and gateway respectively.
   request JSON, response JSON, and correlation ID.
 - The browser's developer tools can provide additional details: press **F12**, inspect the
   **Console** for JavaScript errors, and the **Network** panel for the request URL, payload,
-  status, and response. If clicking a tab does nothing, check for a failed `app.js` request
-  in Network and perform a hard refresh (**Ctrl+F5**) to reload the versioned static assets.
+  status, and response. Browser API URLs should begin with the configured gateway URL and
+  `/api/v1/`; service ports must never appear in frontend requests. If a cross-origin request
+  is blocked, confirm the frontend origin is in `CORS_ALLOWED_ORIGINS` and restart the gateway.
+  If a tab does nothing, check the `FrontEnd\app.js` request and hard-refresh (**Ctrl+F5**).
 - Each service logs startup, HTTP method/path/status/duration, validation failures, and
   unexpected exceptions to its terminal and to a service-specific file under `logs\` in the
   directory from which the JAR was started. From the project root, examples are
@@ -100,7 +125,8 @@ reachable from the assessment service and gateway respectively.
 
 ## APIs
 
-All browser requests go through the gateway at `http://localhost:8080`.
+All browser requests go through the gateway at `http://localhost:8080` by default. Change
+`FrontEnd\config.js` when using a different gateway address.
 
 | Service | API |
 |---|---|
@@ -130,6 +156,8 @@ The `id` in `/exams/{attemptId}/evaluate` is the `attemptId` returned by the boo
 - Records are stored in process memory and disappear when a service restarts. The maps are
   not safe for multiple replicas. Replace them with service-owned PostgreSQL persistence,
   migrations, and database transactions before real use.
+- CORS is restricted to configured frontend origins; it is not authentication. The starter
+  still has no authentication or authorization.
 - Exam-to-placement handoff is synchronous HTTP in this starter, not the asynchronous
   broker/outbox flow shown in the HLD. Add a message broker, transactional outbox, retries,
   and idempotent consumers for production.

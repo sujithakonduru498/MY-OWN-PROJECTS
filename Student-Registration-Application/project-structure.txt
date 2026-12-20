@@ -1,0 +1,47 @@
+School Management Platform
+.
+|-- FrontEnd/
+|   |-- config.js                      Gateway base URL for the browser client
+|   |-- index.html                     Standalone operations portal
+|   |-- styles.css
+|   `-- app.js                         Browser calls use gateway /api/v1 routes only
+|-- gateway/
+|   |-- pom.xml
+|   `-- src/main/
+|       |-- java/com/school/gateway/
+|       |   |-- ApiProxyController.java
+|       |   |-- GatewayApplication.java
+|       |   |-- GatewayCorsConfiguration.java
+|       |   `-- GatewayRequestLoggingFilter.java
+|       `-- resources/application.properties
+|-- platform-common/
+|   |-- pom.xml
+|   `-- src/main/java/com/school/common/
+|-- services/
+|   |-- admissions-service/
+|   |-- assessment-service/
+|   |-- placement-fee-service/
+|   |-- transport-service/
+|   |-- academic-service/
+|   `-- progress-service/
+|       Each service has its own pom.xml, Java sources, and application.properties
+|-- requests/
+|   `-- school-api.http
+|-- scripts/
+|   |-- build-jars.bat
+|   |-- run-all.bat
+|   |-- run-service.bat
+|   |-- run-admissions-service.bat
+|   |-- run-assessment-service.bat
+|   |-- run-placement-fee-service.bat
+|   |-- run-transport-service.bat
+|   |-- run-academic-service.bat
+|   |-- run-progress-service.bat
+|   |-- run-api-gateway.bat
+|   `-- run-frontend.bat
+|-- pom.xml                            Maven parent and module list
+|-- README.md                          Build, run, API, and troubleshooting guide
+|-- SchoolApplicationSystem-HLD.md     High-level architecture and workflows
+|-- SchoolApplicationSystem-Updated-Design.html
+|-- School Application System Design Presentation - Updated.pdf
+`-- School Application System Design Presentation.pdf

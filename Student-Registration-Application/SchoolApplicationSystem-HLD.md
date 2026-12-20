@@ -6,7 +6,7 @@ This HLD translates the workspace design presentation into a buildable architect
 school management platform covering admissions, entrance assessments, placement and fee
 ledgers, transport, academic operations, and student progress reporting.
 
-A runnable starter implementation of the web client, API gateway, and six backend services
+A runnable starter implementation of a standalone web client, API gateway, and six backend services
 is provided alongside this document; see [README.md](./README.md) for its structure, APIs,
 run instructions, and prototype limitations.
 
@@ -79,8 +79,12 @@ linked students and staff can only access their assigned school/sections.
 | Integrations | Email/SMS provider, geocoding/maps provider, and optional identity provider |
 | Operations | Containers, managed database/broker where available, centralized logs/metrics/traces, CI/CD, and secret management |
 
-HTML/JavaScript is the presentation layer; it should call the backend APIs and must not
-connect directly to databases or hold privileged credentials.
+HTML/JavaScript is the presentation layer; it should call the API gateway and must not
+call backend service URLs directly, connect to databases, or hold privileged credentials.
+In the starter, the static client lives in `FrontEnd/` and is hosted separately from the
+gateway. The frontend's configurable gateway base URL is the only browser API destination.
+The gateway applies an exact-origin CORS allowlist to `/api/v1/**`; CORS enables browser
+access across origins but is not an authentication or authorization control.
 
 ## 5. System architecture
 
@@ -89,7 +93,7 @@ flowchart LR
     P[Parent portal<br/>HTML / CSS / JavaScript]
     T[Faculty portal<br/>HTML / CSS / JavaScript]
     A[Admin console<br/>HTML / CSS / JavaScript]
-    CDN[Static hosting / CDN]
+    CDN[Static hosting / CDN<br/>FrontEnd]
     GW[API Gateway<br/>TLS, JWT validation, rate limits]
     IAM[Identity provider<br/>OIDC / JWT]
 
@@ -118,7 +122,9 @@ flowchart LR
     P --> CDN
     T --> CDN
     A --> CDN
-    CDN --> GW
+    P -->|/api/v1| GW
+    T -->|/api/v1| GW
+    A -->|/api/v1| GW
     GW -. token validation .-> IAM
     GW --> ADM
     GW --> ASM
@@ -148,6 +154,12 @@ flowchart LR
     ACAD --> FILES
     ADM --> FILES
 ```
+
+Static assets are served independently (for example, from a CDN); browser API requests go
+directly to the gateway origin and are routed from there to the domain services. For
+cross-origin hosting, configure the gateway with the exact trusted frontend origin(s), allow
+only the required API methods and headers, and avoid wildcard origins. The starter uses
+`CORS_ALLOWED_ORIGINS` for this allowlist; it does not enable credentialed requests.
 
 The diagram shows the target microservice deployment. Each service owns its data and
 publishes events rather than allowing other services to write to its database. The source
@@ -382,6 +394,8 @@ Suggested events include `StudentRegistered`, `ExamSlotBooked`, `ExamEvaluated`,
   before/after values according to retention and privacy policy.
 - Apply API rate limits, request-size limits, CSRF protection when cookie-based sessions are
   used, secure CORS rules, and abuse controls on public intake endpoints.
+- Restrict CORS to known frontend origins and required methods/headers. CORS is a browser
+  policy, not a substitute for authentication, authorization, or API-level access controls.
 - Back up databases and object metadata; define and test restore procedures, RPO/RTO, and
   retention before launch.
 - Use health/readiness endpoints, structured logs, metrics, distributed tracing, alerts,
@@ -446,8 +460,12 @@ microservice data-ownership and transaction boundaries explicit.
 
 ## 15. Current starter implementation notes
 
-The current web client presents Admissions, Assessment, Transport, Academics, Progress,
-and API response as selectable tabs; only the selected panel is shown. Form validation,
+The web client source is in `FrontEnd/` and is served independently from the gateway. The
+current client presents Admissions, Assessment, Transport, Academics, Progress, and API
+response as selectable tabs; only the selected panel is shown. Its configurable API base URL
+targets the gateway, and all browser requests use `/api/v1/**`; no browser call targets a
+service port directly. The gateway applies the configured CORS allowlist to those API routes.
+Form validation,
 request-in-progress state, successful responses, and API/network failures appear in a
 visible status area. The API response panel shows the JSON request/response and correlation
 ID. Client-side validation failures are identified as not having sent an API request.
