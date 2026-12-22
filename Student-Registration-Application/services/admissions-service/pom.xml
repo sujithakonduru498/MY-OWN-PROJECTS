@@ -13,7 +13,7 @@
     <dependencies>
         <dependency>
             <groupId>com.school</groupId>
-            <artifactId>platform-common</artifactId>
+            <artifactId>common-svc</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

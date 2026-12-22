@@ -12,7 +12,7 @@ describe the separate frontend, gateway CORS policy, and browser request flow.
 ```text
 .
 ├── pom.xml
-├── platform-common/                 Shared API error response and validation
+├── common-svc/                      Shared API error response and validation
 ├── FrontEnd/                        Standalone static portal (HTML, CSS, JavaScript)
 │   ├── config.js                    API gateway base URL
 │   ├── index.html

@@ -14,7 +14,7 @@ School Management Platform
 |       |   |-- GatewayCorsConfiguration.java
 |       |   `-- GatewayRequestLoggingFilter.java
 |       `-- resources/application.properties
-|-- platform-common/
+|-- common-svc/
 |   |-- pom.xml
 |   `-- src/main/java/com/school/common/
 |-- services/
