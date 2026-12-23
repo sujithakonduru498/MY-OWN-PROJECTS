@@ -415,6 +415,32 @@ Deploy the web build to static hosting/CDN and the Spring Boot services as conta
 behind a gateway/load balancer. Use managed PostgreSQL, Redis, broker, object storage, and
 secrets where practical. Separate development, test/staging, and production environments.
 
+The repository's local Docker implementation is provided by `docker-compose.yml`. It
+starts the API gateway and six services on an isolated Compose network; the gateway is
+published on host port `8080`, while backend ports are not published to the host. Inter-
+service addresses use Compose DNS names (for example, `placement-service:8083`) rather
+than `localhost`, because `localhost` from a container points to the container itself.
+The assessment-to-placement URL is explicitly configured as
+`ASSESSMENT_PLACEMENT_SERVICE_URL=http://placement-service:8083`, and gateway upstream
+URLs use the matching Compose service names.
+
+For a local Docker deployment:
+
+1. Start Docker Desktop.
+2. From the repository root, run `docker compose build` and `docker compose up -d`.
+3. Confirm the containers with `docker compose ps`.
+4. Verify the gateway with `curl.exe http://localhost:8080/api/v1/exams/slots`.
+5. Serve the standalone frontend with `cd FrontEnd && python -m http.server 5500`, then
+   open `http://localhost:5500`.
+
+The Compose gateway allows the default frontend origins on ports 3000 and 5500. If the
+frontend origin changes, update `CORS_ALLOWED_ORIGINS` in `docker-compose.yml` and
+recreate the gateway with `docker compose up -d --force-recreate gateway`. Use
+`docker compose logs -f` for troubleshooting and `docker compose down` to stop the stack.
+The local Compose setup remains a prototype: in-memory records are lost on container
+restart/recreation, and persistent databases, migrations, replicas, secrets, and
+production-grade resilience are not included.
+
 Scale stateless API instances horizontally. Scale read-heavy dashboards with projections,
 indexes, Redis, and read replicas. Scale exam booking and placement carefully around
 database transactions and unique constraints rather than relying on cache locks. Use

@@ -36,7 +36,81 @@ is hosted independently from the gateway. Its JavaScript sends every API request
 configured gateway base URL; the gateway routes `/api/v1` requests to the correct service.
 The browser never calls backend service URLs directly.
 
-## Run locally
+## Run locally with Docker Compose
+
+The Compose deployment runs the API gateway and all six Spring Boot services in containers.
+Only the gateway publishes a host port (`8080`); backend service ports are reachable by
+container name on the Compose network.
+
+Requirements: Docker Desktop with Compose and an internet connection for the initial Maven
+and base-image downloads.
+
+From the project root in PowerShell:
+
+```powershell
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+Wait until the services report `Up`, then verify the gateway:
+
+```powershell
+curl.exe http://localhost:8080/api/v1/exams/slots
+```
+
+Container-to-container URLs must use Compose service names, not `localhost`. `localhost`
+inside a container refers to that container. This repository configures the assessment
+service with:
+
+```yaml
+ASSESSMENT_PLACEMENT_SERVICE_URL: http://placement-service:8083
+```
+
+Gateway upstream URLs use the same Compose-name convention, for example
+`http://admissions-service:8081` and `http://assessment-service:8082`. The gateway is
+the host-facing entry point at `http://localhost:8080`.
+
+To serve the standalone frontend locally while the Docker services run:
+
+```powershell
+cd FrontEnd
+python -m http.server 5500
+```
+
+Open `http://localhost:5500`. The gateway Compose configuration allows that origin, plus
+the default port-3000 frontend origins. If the frontend is hosted at another origin,
+update `CORS_ALLOWED_ORIGINS` in `docker-compose.yml` and recreate the gateway:
+
+```powershell
+docker compose up -d --force-recreate gateway
+```
+
+Useful Compose commands:
+
+```powershell
+docker compose logs -f
+docker compose logs -f assessment-service placement-service
+docker compose restart assessment-service
+docker compose down
+```
+
+Use `docker compose down -v` only when removing Compose volumes; this project does not
+currently declare persistent database volumes. Prototype data is stored in memory and is
+lost whenever a service container restarts or is recreated.
+
+For a new Docker build after source changes:
+
+```powershell
+docker compose build
+docker compose up -d --force-recreate
+```
+
+For this repository's local Docker deployment, do not use `localhost:8082`,
+`localhost:8083`, or another backend service port in frontend or server-to-server
+configuration; use the gateway from a browser and Compose service names from containers.
+
+## Run locally with JARs
 
 Requirements: JDK 21 and Maven 3.9 or newer. Run commands from the project root.
 
@@ -78,8 +152,8 @@ The [REST request collection](./requests/school-api.http) can be used with the V
 REST Client extension or adapted to another HTTP client.
 
 The assessment service calls the placement service at
-`http://localhost:8083` by default. Override service URLs or ports with environment
-variables when running services separately:
+`http://localhost:8083` by default when JARs run on the same host. Override service URLs
+or ports with environment variables when running services separately or in containers:
 
 | Variable | Default |
 |---|---|
