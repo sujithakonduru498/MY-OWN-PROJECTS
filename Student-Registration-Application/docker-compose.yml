@@ -1,0 +1,111 @@
+
+services:
+
+  # 1. API Gateway
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: gateway
+        APP_JAR: gateway/target/api-gateway-0.1.0-SNAPSHOT.jar
+    image: school-gateway:local
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      CORS_ALLOWED_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+      ADMISSIONS_SERVICE_URL: http://admissions-service:8081
+      ASSESSMENT_SERVICE_URL: http://assessment-service:8082
+      PLACEMENT_SERVICE_URL: http://placement-service:8083
+      TRANSPORT_SERVICE_URL: http://transport-service:8084
+      ACADEMIC_SERVICE_URL: http://academic-service:8085
+      PROGRESS_SERVICE_URL: http://progress-service:8086
+    depends_on:
+      - admissions-service
+      - assessment-service
+      - placement-service
+      - transport-service
+      - academic-service
+      - progress-service
+    restart: unless-stopped
+
+  # 2. Admissions
+  admissions-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/admissions-service
+        APP_JAR: services/admissions-service/target/admissions-service-0.1.0-SNAPSHOT.jar
+    image: school-admissions:local
+    expose:
+      - "8081"
+    restart: unless-stopped
+
+  # 3. Assessment
+  assessment-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/assessment-service
+        APP_JAR: services/assessment-service/target/assessment-service-0.1.0-SNAPSHOT.jar
+    image: school-assessment:local
+    environment:
+      ASSESSMENT_PLACEMENT_SERVICE_URL: http://placement-service:8083
+    expose:
+      - "8082"
+    restart: unless-stopped
+
+  # 4. Placement / Fee
+  placement-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/placement-fee-service
+        APP_JAR: services/placement-fee-service/target/placement-fee-service-0.1.0-SNAPSHOT.jar
+    image: school-placement:local
+    expose:
+      - "8083"
+    restart: unless-stopped
+
+  # 5. Transport
+  transport-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/transport-service
+        APP_JAR: services/transport-service/target/transport-service-0.1.0-SNAPSHOT.jar
+    image: school-transport:local
+    expose:
+      - "8084"
+    restart: unless-stopped
+
+  # 6. Academic
+  academic-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/academic-service
+        APP_JAR: services/academic-service/target/academic-service-0.1.0-SNAPSHOT.jar
+    image: school-academic:local
+    expose:
+      - "8085"
+    restart: unless-stopped
+
+  # 7. Progress
+  progress-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE_PATH: services/progress-service
+        APP_JAR: services/progress-service/target/progress-service-0.1.0-SNAPSHOT.jar
+    image: school-progress:local
+    expose:
+      - "8086"
+    restart: unless-stopped

@@ -1,0 +1,11 @@
+
+.git
+.gitignore
+**/target
+**/.idea
+**/.vscode
+**/*.log
+logs/
+FrontEnd/
+DB-Analysis-Suggested-By-copilot/
+*.pdf
