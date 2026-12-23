@@ -109,3 +109,17 @@ services:
     expose:
       - "8086"
     restart: unless-stopped
+
+# 8. Frontend
+  frontend:
+    build:
+      context: ./FrontEnd
+      dockerfile: Dockerfile
+    image: school-frontend:local
+    container_name: school-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
