@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="School management API demonstration portal">
   <title>School Management Portal</title>
-  <link rel="stylesheet" href="./styles.css?v=6">
-  <script src="./config.js?v=1" defer></script>
-  <script src="./app.js?v=6" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=7">
+  <script src="./config.js?v=2" defer></script>
+  <script src="./app.js?v=7" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -16,12 +16,16 @@
       <h1>School operations</h1>
     </div>
     <span class="environment">LOCAL DEMO</span>
+    <div id="user-session" class="user-session" hidden>
+      <span id="signed-in-user"></span>
+      <button id="logout-button" class="button-secondary" type="button">Sign out</button>
+    </div>
   </header>
 
   <main>
     <section class="notice">
-      <strong>Prototype data only.</strong>
-      The demo stores records in memory and has no authentication.
+      <strong>Local demo.</strong>
+      Sign in to use the school operations API. Access tokens are held in memory for this page session.
     </section>
 
     <div id="app-status" class="status-banner" role="status" aria-live="polite" hidden>
@@ -29,6 +33,20 @@
       <button id="show-api-response" type="button" class="button-secondary" hidden>View API details</button>
     </div>
 
+    <section id="login-panel" class="panel login-panel" aria-labelledby="login-heading">
+      <div class="panel-heading">
+        <div><p class="eyebrow">AUTHENTICATION</p><h2 id="login-heading">Sign in</h2></div>
+        <span class="tag">POST /auth/login</span>
+      </div>
+      <form id="login-form" class="form-grid">
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p class="muted">Use an account provisioned in Auth/User. The local demo admin credentials are configured by the service environment.</p>
+    </section>
+
+    <div id="authenticated-content" hidden>
     <nav class="tabs" role="tablist" aria-label="School operations">
       <button id="tab-admissions" type="button" role="tab" aria-controls="admissions" aria-selected="true">Admissions</button>
       <button id="tab-assessment" type="button" role="tab" aria-controls="assessment" aria-selected="false" tabindex="-1">Assessment</button>
@@ -170,7 +188,7 @@
           <div><p class="eyebrow">API CONSOLE</p><h2>Latest request / response</h2></div>
           <button id="clear-output" class="button-secondary" type="button">Clear</button>
         </div>
-        <p id="connection-status" class="muted">Requests use this page's origin at <code>/api/v1</code>.</p>
+        <p id="connection-status" class="muted">Authenticated API requests are sent through the configured gateway.</p>
         <pre id="api-output" aria-live="polite">Ready. Submit a form or load a list to inspect its JSON request and response.</pre>
         <div class="snapshot">
           <div class="snapshot-heading">
@@ -182,6 +200,7 @@
         </div>
       </aside> 
     </section>
+    </div>
   </main>
 
   <footer>

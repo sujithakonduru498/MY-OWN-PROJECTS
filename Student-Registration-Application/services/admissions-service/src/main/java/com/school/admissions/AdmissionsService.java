@@ -4,43 +4,51 @@ import com.school.common.ApiException;
 import com.school.admissions.AdmissionModels.RegistrationRequest;
 import com.school.admissions.AdmissionModels.RegistrationResponse;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AdmissionsService {
-    private final Map<String, RegistrationResponse> students = new ConcurrentHashMap<>();
-    private final Map<String, String> idempotencyKeys = new ConcurrentHashMap<>();
+    private final AdmissionApplicationRepository applications;
 
+    public AdmissionsService(AdmissionApplicationRepository applications) {
+        this.applications = applications;
+    }
+
+    @Transactional
     public synchronized RegistrationResponse register(String idempotencyKey, RegistrationRequest request) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw ApiException.badRequest("Idempotency-Key header is required");
         }
-        String existingStudentId = idempotencyKeys.get(idempotencyKey);
-        if (existingStudentId != null) {
-            return students.get(existingStudentId);
-        }
+        return applications.findByIdempotencyKey(idempotencyKey)
+                .map(this::toResponse)
+                .orElseGet(() -> createApplication(idempotencyKey, request));
+    }
 
+    private RegistrationResponse createApplication(String idempotencyKey, RegistrationRequest request) {
         String studentId = UUID.randomUUID().toString();
-        RegistrationResponse response = new RegistrationResponse(
-                UUID.randomUUID().toString(),
-                studentId,
-                request.academicYear(),
-                "SUBMITTED",
-                request.student(),
-                Instant.now());
-        students.put(studentId, response);
-        idempotencyKeys.put(idempotencyKey, studentId);
-        return response;
+        Instant now = Instant.now();
+        AdmissionApplicationEntity application = new AdmissionApplicationEntity(
+                UUID.randomUUID().toString(), studentId, request.academicYear(), "SUBMITTED",
+                request.student().firstName(), request.student().lastName(),
+                request.student().dateOfBirth(), now, idempotencyKey);
+        request.guardians().forEach(guardian -> application.addGuardian(
+                new ApplicationGuardianEntity(guardian.name(), guardian.relationship(),
+                        guardian.phone(), guardian.email())));
+        return toResponse(applications.saveAndFlush(application));
     }
 
     public RegistrationResponse getStudent(String studentId) {
-        RegistrationResponse student = students.get(studentId);
-        if (student == null) {
-            throw ApiException.notFound("Student was not found");
-        }
-        return student;
+        return applications.findByStudentId(studentId)
+                .map(this::toResponse)
+                .orElseThrow(() -> ApiException.notFound("Student was not found"));
+    }
+
+    private RegistrationResponse toResponse(AdmissionApplicationEntity application) {
+        return new RegistrationResponse(application.getApplicationId(), application.getStudentId(),
+                application.getAcademicYear(), application.getStatus(),
+                new AdmissionModels.StudentDetails(application.getFirstName(), application.getLastName(),
+                        application.getDateOfBirth()), application.getCreatedAt());
     }
 }

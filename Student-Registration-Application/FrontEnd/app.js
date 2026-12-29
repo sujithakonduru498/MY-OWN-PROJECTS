@@ -9,6 +9,11 @@ const apiResponseTab = document.getElementById("tab-api-console");
 const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
 const tabPanels = tabButtons.map((tab) => document.getElementById(tab.getAttribute("aria-controls")));
 const layout = document.querySelector(".layout");
+const loginPanel = document.getElementById("login-panel");
+const authenticatedContent = document.getElementById("authenticated-content");
+const userSession = document.getElementById("user-session");
+const signedInUser = document.getElementById("signed-in-user");
+const session = { accessToken: null, expiresAt: 0 };
 
 function activateTab(selectedTab, moveFocus = false) {
   const selectedPanelId = selectedTab.getAttribute("aria-controls");
@@ -58,6 +63,7 @@ tabButtons.forEach((tab, index) => {
 });
 
 document.getElementById("show-api-response").addEventListener("click", () => {
+  authenticatedContent.hidden = false;
   activateTab(apiResponseTab);
 });
 
@@ -103,6 +109,26 @@ function displayResult(title, method, path, requestBody, status, responseBody) {
   ].join("\n");
 }
 
+function clearSession() {
+  session.accessToken = null;
+  session.expiresAt = 0;
+  loginPanel.hidden = false;
+  authenticatedContent.hidden = true;
+  userSession.hidden = true;
+  document.querySelectorAll("form").forEach((form) => {
+    if (form.id !== "login-form") {
+      form.reset();
+    }
+  });
+}
+
+function showSession(user) {
+  loginPanel.hidden = true;
+  authenticatedContent.hidden = false;
+  userSession.hidden = false;
+  signedInUser.textContent = `${user.email} · ${user.roles.join(", ") || "USER"}`;
+}
+
 function gatewayApiUrl(path) {
   if (!path.startsWith("/api/v1/")) {
     throw new Error("Browser API requests must use the gateway's /api/v1 routes.");
@@ -111,6 +137,12 @@ function gatewayApiUrl(path) {
 }
 
 async function apiRequest(title, method, path, requestBody, headers = {}) {
+  const isLoginRequest = path === "/api/v1/auth/login";
+  if (!isLoginRequest && (!session.accessToken || Date.now() >= session.expiresAt)) {
+    clearSession();
+    throw new Error("Your session has expired. Sign in again.");
+  }
+
   setAppStatus(`${title}: sending request...`, "pending");
   const correlationId = window.crypto && typeof window.crypto.randomUUID === "function"
     ? window.crypto.randomUUID()
@@ -119,6 +151,9 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
     method,
     headers: { ...headers, "X-Correlation-ID": correlationId }
   };
+  if (!isLoginRequest) {
+    options.headers.Authorization = `Bearer ${session.accessToken}`;
+  }
   if (requestBody !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(requestBody);
@@ -138,7 +173,10 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
       message: error.message,
       hint: `Confirm that the API gateway is running at ${API_BASE_URL} and allows this frontend origin.`
     };
-    displayResult(title, method, path, requestBody, {
+    const safeRequestBody = path === "/api/v1/auth/login" && requestBody
+      ? { ...requestBody, password: "[REDACTED]" }
+      : requestBody;
+    displayResult(title, method, path, safeRequestBody, {
       status: "network error",
       correlationId
     }, responseBody);
@@ -146,11 +184,20 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
     throw error;
   }
   const responseCorrelationId = response.headers.get("X-Correlation-ID") || correlationId;
-  displayResult(title, method, path, requestBody, {
+  const safeRequestBody = isLoginRequest && requestBody
+    ? { ...requestBody, password: "[REDACTED]" }
+    : requestBody;
+  const safeResponseBody = isLoginRequest && responseBody && typeof responseBody === "object"
+    ? { ...responseBody, accessToken: "[REDACTED]" }
+    : responseBody;
+  displayResult(title, method, path, safeRequestBody, {
     status: response.status,
     correlationId: responseCorrelationId
-  }, responseBody);
+  }, safeResponseBody);
   if (!response.ok) {
+    if (response.status === 401 && session.accessToken) {
+      clearSession();
+    }
     const message = responseBody && responseBody.message
       ? responseBody.message
       : `Request failed with HTTP ${response.status}`;
@@ -162,6 +209,34 @@ async function apiRequest(title, method, path, requestBody, headers = {}) {
   setAppStatus(`${title} completed successfully (HTTP ${response.status}).`, "success");
   return responseBody;
 }
+
+document.getElementById("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const credentials = formValues(form);
+  button.disabled = true;
+  try {
+    const result = await apiRequest("Sign in", "POST", "/api/v1/auth/login", credentials);
+    if (!result.accessToken || !Number.isFinite(result.expiresInSeconds) || !Array.isArray(result.roles)) {
+      throw new Error("The login response is missing required session details.");
+    }
+    session.accessToken = result.accessToken;
+    session.expiresAt = Date.now() + result.expiresInSeconds * 1000;
+    showSession(result);
+    form.reset();
+    setAppStatus(`Signed in as ${result.email}.`, "success");
+  } catch (error) {
+    setAppStatus(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("logout-button").addEventListener("click", () => {
+  clearSession();
+  setAppStatus("Signed out. Sign in to continue.", "pending");
+});
 
 function bindForm(id, handler) {
   const form = document.getElementById(id);

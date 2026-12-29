@@ -19,6 +19,7 @@
     </properties>
     <modules>
         <module>common-svc</module>
+        <module>services/auth-user-service</module>
         <module>services/admissions-service</module>
         <module>services/assessment-service</module>
         <module>services/placement-fee-service</module>

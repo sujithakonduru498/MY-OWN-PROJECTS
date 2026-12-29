@@ -140,7 +140,7 @@
     <div class="callout"><strong>Keep clear domain boundaries.</strong> The codebase provides six separately runnable Spring Boot service modules. The current team can deploy these as microservices; a modular monolith remains a lower-operations alternative for a small first release. Avoid distributed database transactions in either approach.</div>
     <div class="grid-2" style="margin-top:3mm">
       <div class="card"><h3>Target design</h3><p>Service-owned relational data, broker events, an outbox for committed changes, identity and access control, private file storage, and read-optimized dashboards.</p></div>
-      <div class="card"><h3>Current starter</h3><p>Independent API processes and gateway, but in-memory demo data, synchronous assessment-to-placement HTTP, no authentication, and no broker/database integration.</p></div>
+      <div class="card"><h3>Current starter</h3><p>Independent API processes and gateway; MySQL/Flyway/JPA persistence with service-local transactions is implemented for Auth/User and six domains. The portal signs in through Auth/User, keeps its JWT in page memory, and forwards it on protected API calls. Complete record-level authorization and durable cross-service outbox delivery remain future work.</p></div>
     </div>
     <h3 style="margin-top:5mm">Scope at a glance</h3>
     <div class="label-row"><span class="label">ADMISSIONS</span><span class="desc">Application lifecycle, student/guardian records, verification, documents and duplicate protection</span></div>
@@ -185,7 +185,7 @@
       <div class="card"><h3>External providers</h3><p>Email/SMS notifications and geocoding are integration points, not included provider implementations in this starter.</p></div>
     </div>
     <div class="callout warn" style="margin-top:4mm"><strong>Browser boundary:</strong> static hosting and API gateway are separate origins in local development. Allow only trusted frontend origins in <code>CORS_ALLOWED_ORIGINS</code>; CORS does not authenticate users. The gateway is the only browser-to-service entry point.</div>
-    <div class="callout" style="margin-top:3mm"><strong>Data ownership:</strong> in production, each service owns its database and changes are coordinated through APIs/events. Do not rely on cross-service foreign keys or distributed ACID transactions. The starter currently uses in-memory maps instead of these databases.</div>
+    <div class="callout" style="margin-top:3mm"><strong>Data ownership:</strong> each service owns its database and changes are coordinated through APIs/events. Do not rely on cross-service foreign keys or distributed ACID transactions. The local-JAR setup now uses separate MySQL databases; Docker Compose still needs its MySQL/auth-user configuration.</div>
     <div class="footer"><span>Ports reflect the current local starter configuration</span><span>3 / 7</span></div>
   </section>
 
@@ -304,15 +304,15 @@
     <h2>Run the starter on localhost</h2>
     <p>Prerequisites: JDK 21 and Maven 3.9+. From the project root, build all service and gateway JARs:</p>
     <div class="terminal">scripts\build-jars.bat</div>
-    <p>Launch all six services, the gateway, and the standalone frontend in separate windows:</p>
+    <p>Launch Auth/User, all six services, the gateway, and the standalone frontend in Windows Terminal tabs:</p>
     <div class="terminal">scripts\run-all.bat</div>
-    <p>Wait for startup to finish and keep the service windows open. Individual launchers are available in <code>scripts\</code> for each service, the gateway, and frontend. Open <strong>http://localhost:5500</strong>. The portal defaults to gateway <strong>http://localhost:8080</strong>; configure other gateway origins in <code>FrontEnd\config.js</code> and allow the frontend's exact origin using <code>CORS_ALLOWED_ORIGINS</code>. Try Admissions &rarr; Assessment &rarr; evaluation, then Transport, Academics, and Progress. API examples are in <code>requests\school-api.http</code>.</p>
+    <p>Wait for startup to finish and keep the service tabs open. Individual launchers are available in <code>scripts\</code> for each service, the gateway, and frontend. Open <strong>http://localhost:5500</strong> and sign in; the portal calls the login API and automatically sends its in-memory bearer token on protected API requests. The portal defaults to gateway <strong>http://localhost:8080</strong>; configure other gateway origins in <code>FrontEnd\config.js</code> and allow the frontend's exact origin using <code>CORS_ALLOWED_ORIGINS</code>. Try Admissions &rarr; Assessment &rarr; evaluation, then Transport, Academics, and Progress. API examples are in <code>requests\school-api.http</code>.</p>
     <h3 style="margin-top:3mm">What is implemented vs. production work</h3>
     <table>
       <thead><tr><th>In the current starter</th><th>Required before production</th></tr></thead>
       <tbody>
-        <tr><td>Separate static FrontEnd; gateway-only browser API calls; configurable CORS allowlist; visible errors/API console</td><td>Real user authentication, role/tenant authorization, accessibility/security review</td></tr>
-        <tr><td>Six Spring Boot APIs; basic validation and in-memory demo records</td><td>PostgreSQL per service, migrations, durable transactions, backups, restore tests</td></tr>
+        <tr><td>Separate static FrontEnd; gateway-only calls; configurable CORS; demo JWT login and bearer forwarding; visible errors/API console</td><td>Production identity provider, complete role/record authorization, accessibility/security review</td></tr>
+        <tr><td>Six Spring Boot APIs; MySQL schemas managed by Flyway, JPA persistence, and service-local transactions</td><td>Validated production constraints, automated database backups and restore tests</td></tr>
         <tr><td>Correlation IDs and rolling logs; synchronous exam-to-placement call</td><td>Broker + transactional outbox, idempotent consumers, retries/DLQ, alerts/traces</td></tr>
         <tr><td>Sample exam slots/stops, demo fees, Grade A threshold and INR default</td><td>School-confirmed rules, actual provider integrations, geocoding and notification flows</td></tr>
       </tbody>

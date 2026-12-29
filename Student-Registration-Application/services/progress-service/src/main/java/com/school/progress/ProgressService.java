@@ -1,82 +1,42 @@
 package com.school.progress;
 
 import com.school.common.ApiException;
-import com.school.progress.ProgressModels.FacultyNote;
-import com.school.progress.ProgressModels.FacultyNoteRequest;
-import com.school.progress.ProgressModels.MarkRequest;
-import com.school.progress.ProgressModels.ProgressCardResponse;
-import com.school.progress.ProgressModels.SubjectMark;
-import com.school.progress.ProgressModels.TrendPoint;
+import com.school.progress.ProgressModels.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProgressService {
-    private final Map<String, List<SubjectMark>> marksByStudent = new ConcurrentHashMap<>();
-    private final Map<String, List<FacultyNote>> notesByStudent = new ConcurrentHashMap<>();
-
-    public synchronized SubjectMark addMark(String studentId, MarkRequest request) {
-        if (request.marksObtained().compareTo(request.maxMarks()) > 0) {
-            throw ApiException.badRequest("marksObtained cannot exceed maxMarks");
-        }
-        BigDecimal percentage = request.marksObtained()
-                .multiply(BigDecimal.valueOf(100))
-                .divide(request.maxMarks(), 2, RoundingMode.HALF_UP);
-        SubjectMark mark = new SubjectMark(
-                UUID.randomUUID().toString(),
-                request.examName(),
-                request.academicYear(),
-                request.subject(),
-                request.examDate(),
-                request.marksObtained(),
-                request.maxMarks(),
-                percentage);
-        List<SubjectMark> studentMarks = new ArrayList<>(marksByStudent.getOrDefault(studentId, List.of()));
-        studentMarks.add(mark);
-        marksByStudent.put(studentId, List.copyOf(studentMarks));
-        return mark;
+    private final SubjectMarkRepository marks;
+    private final FacultyNoteRepository notes;
+    public ProgressService(SubjectMarkRepository marks,FacultyNoteRepository notes){this.marks=marks;this.notes=notes;}
+    @Transactional
+    public SubjectMark addMark(String studentId,MarkRequest r){
+        if(r.marksObtained().compareTo(r.maxMarks())>0)throw ApiException.badRequest("marksObtained cannot exceed maxMarks");
+        BigDecimal pct=r.marksObtained().multiply(BigDecimal.valueOf(100)).divide(r.maxMarks(),2,RoundingMode.HALF_UP);
+        SubjectMarkEntity e=marks.save(new SubjectMarkEntity(UUID.randomUUID().toString(),studentId,r.examName(),r.academicYear(),r.subject(),r.examDate(),r.marksObtained(),r.maxMarks(),pct));
+        return mark(e);
     }
-
-    public synchronized FacultyNote addNote(String studentId, FacultyNoteRequest request) {
-        FacultyNote note = new FacultyNote(
-                UUID.randomUUID().toString(),
-                request.examId(),
-                request.subjectId(),
-                request.observation(),
-                request.actionPlan());
-        List<FacultyNote> studentNotes = new ArrayList<>(notesByStudent.getOrDefault(studentId, List.of()));
-        studentNotes.add(note);
-        notesByStudent.put(studentId, List.copyOf(studentNotes));
-        return note;
+    @Transactional
+    public FacultyNote addNote(String studentId,FacultyNoteRequest r){
+        FacultyNoteEntity e=notes.save(new FacultyNoteEntity(UUID.randomUUID().toString(),studentId,r.examId(),r.subjectId(),r.observation(),r.actionPlan()));
+        return note(e);
     }
-
-    public ProgressCardResponse getProgressCard(String studentId) {
-        List<SubjectMark> marks = marksByStudent.getOrDefault(studentId, List.of()).stream()
-                .sorted(Comparator.comparing(SubjectMark::examDate))
-                .toList();
-        List<FacultyNote> notes = notesByStudent.getOrDefault(studentId, List.of());
-        Map<String, List<SubjectMark>> byExam = marks.stream()
-                .collect(java.util.stream.Collectors.groupingBy(
-                        item -> item.examName() + "|" + item.academicYear()));
-        List<TrendPoint> trends = byExam.entrySet().stream()
-                .map(entry -> {
-                    List<SubjectMark> examMarks = entry.getValue();
-                    BigDecimal average = examMarks.stream()
-                            .map(SubjectMark::percentage)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add)
-                            .divide(BigDecimal.valueOf(examMarks.size()), 2, RoundingMode.HALF_UP);
-                    SubjectMark first = examMarks.get(0);
-                    return new TrendPoint(first.examName(), first.academicYear(), average);
-                })
-                .sorted(Comparator.comparing(TrendPoint::academicYear).thenComparing(TrendPoint::examName))
-                .toList();
-        return new ProgressCardResponse(studentId, marks, notes, trends);
+    @Transactional(readOnly=true)
+    public ProgressCardResponse getProgressCard(String studentId){
+        List<SubjectMark> studentMarks=marks.findByStudentIdOrderByExamDate(studentId).stream().map(this::mark).toList();
+        List<FacultyNote> studentNotes=notes.findByStudentId(studentId).stream().map(this::note).toList();
+        Map<String,List<SubjectMark>> byExam=studentMarks.stream().collect(java.util.stream.Collectors.groupingBy(m->m.examName()+"|"+m.academicYear()));
+        List<TrendPoint> trends=byExam.values().stream().map(group->{
+            BigDecimal avg=group.stream().map(SubjectMark::percentage).reduce(BigDecimal.ZERO,BigDecimal::add)
+                    .divide(BigDecimal.valueOf(group.size()),2,RoundingMode.HALF_UP);
+            SubjectMark first=group.get(0);return new TrendPoint(first.examName(),first.academicYear(),avg);
+        }).sorted(Comparator.comparing(TrendPoint::academicYear).thenComparing(TrendPoint::examName)).toList();
+        return new ProgressCardResponse(studentId,studentMarks,studentNotes,trends);
     }
+    private SubjectMark mark(SubjectMarkEntity e){return new SubjectMark(e.getId(),e.getExamName(),e.getAcademicYear(),e.getSubject(),e.getExamDate(),e.getObtained(),e.getMaxMarks(),e.getPercentage());}
+    private FacultyNote note(FacultyNoteEntity e){return new FacultyNote(e.getId(),e.getExamId(),e.getSubjectId(),e.getObservation(),e.getActionPlan());}
 }

@@ -1,5 +1,34 @@
 # School Management Application — High-Level Design
 
+## Implementation status update — 29 December 2026
+
+The repository now includes a MySQL/Flyway/JPA persistence foundation:
+
+- Seven service-owned MySQL databases on one local MySQL server: Auth/User, Admissions,
+  Assessment, Placement/Fee, Transport, Academic, and Progress.
+- Flyway-owned DDL and JPA schema validation for each application database.
+- JPA entities/repositories and Spring transaction boundaries for service writes.
+- In-project JWT login, BCrypt password verification, and gateway JWT validation.
+- Admissions application/guardian rows, assessment slots/bookings/evaluations, enrollment/fee
+  ledger rows, pickup assignments/stops, academic sessions/homework, progress marks/notes,
+  and Auth/User RBAC/relationship data are persisted.
+
+This foundation is an MVP, not a production-ready platform. In particular:
+
+- Gateway and `common-svc` are stateless and do not have business tables.
+- Domain services do not yet independently enforce every guardian/student and staff/section relationship.
+- The frontend has a demo login and sends its in-memory JWT on protected API calls; production
+  identity, logout revocation, and complete record-level authorization remain outstanding.
+- Parent email verification and exam-result email are not implemented.
+- The accounts/reminder flow is not implemented.
+- Password reset, MFA, refresh/revocation, and complete account recovery are not implemented.
+- Local transactions apply within one service-owned database. Assessment-to-placement HTTP
+  communication is not a distributed ACID transaction; an outbox/event workflow remains needed.
+
+Each database must be created/granted on the MySQL server before its service starts. Local
+JAR/external-MySQL setup is the current documented test mode; Docker Compose still needs MySQL
+and auth/user/domain database service configuration before it can run the complete persisted stack.
+
 ## 1. Purpose and recommendation
 
 This HLD translates the workspace design presentation into a buildable architecture for a
@@ -437,9 +466,10 @@ The Compose gateway allows the default frontend origins on ports 3000 and 5500. 
 frontend origin changes, update `CORS_ALLOWED_ORIGINS` in `docker-compose.yml` and
 recreate the gateway with `docker compose up -d --force-recreate gateway`. Use
 `docker compose logs -f` for troubleshooting and `docker compose down` to stop the stack.
-The local Compose setup remains a prototype: in-memory records are lost on container
-restart/recreation, and persistent databases, migrations, replicas, secrets, and
-production-grade resilience are not included.
+The local Compose configuration has not yet been updated with MySQL/auth-user and does not
+currently provide a working persisted full-stack deployment. Local JAR runs use MySQL with
+Flyway migrations and service-local transactions. Backups, restore tests, production secret
+management, and production-grade resilience remain outstanding.
 
 Scale stateless API instances horizontally. Scale read-heavy dashboards with projections,
 indexes, Redis, and read replicas. Scale exam booking and placement carefully around

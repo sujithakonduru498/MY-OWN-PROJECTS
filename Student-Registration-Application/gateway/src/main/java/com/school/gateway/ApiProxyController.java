@@ -34,6 +34,7 @@ public class ApiProxyController {
     private final String transportUrl;
     private final String academicUrl;
     private final String progressUrl;
+    private final String authUserUrl;
 
     public ApiProxyController(
             WebClient.Builder webClientBuilder,
@@ -42,7 +43,8 @@ public class ApiProxyController {
             @Value("${services.placement-url}") String placementUrl,
             @Value("${services.transport-url}") String transportUrl,
             @Value("${services.academic-url}") String academicUrl,
-            @Value("${services.progress-url}") String progressUrl) {
+            @Value("${services.progress-url}") String progressUrl,
+            @Value("${services.auth-user-url}") String authUserUrl) {
         this.webClient = webClientBuilder.build();
         this.admissionsUrl = admissionsUrl;
         this.assessmentUrl = assessmentUrl;
@@ -50,6 +52,7 @@ public class ApiProxyController {
         this.transportUrl = transportUrl;
         this.academicUrl = academicUrl;
         this.progressUrl = progressUrl;
+        this.authUserUrl = authUserUrl;
     }
 
     @RequestMapping("/api/v1/**")
@@ -106,6 +109,10 @@ public class ApiProxyController {
     }
 
     private String serviceUrlFor(String path) {
+        if (path.startsWith("/api/v1/auth/")
+                || path.startsWith("/api/v1/relationships/")) {
+            return authUserUrl;
+        }
         if (path.matches("^/api/v1/students/[^/]+/progress-card(?:/.*)?$")) {
             return progressUrl;
         }

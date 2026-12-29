@@ -1,101 +1,48 @@
 package com.school.academic;
 
-import com.school.academic.AcademicModels.ClassSessionRequest;
-import com.school.academic.AcademicModels.ClassSessionView;
-import com.school.academic.AcademicModels.HomeworkRequest;
-import com.school.academic.AcademicModels.HomeworkView;
-import com.school.academic.AcademicModels.MonthlyDashboardResponse;
+import com.school.academic.AcademicModels.*;
 import com.school.common.ApiException;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AcademicService {
-    private final Map<String, ClassSessionView> sessions = new ConcurrentHashMap<>();
-    private final Map<String, HomeworkView> homework = new ConcurrentHashMap<>();
-
-    public ClassSessionView createSession(ClassSessionRequest request) {
-        String mode = request.deliveryMode().toUpperCase();
-        if (!mode.equals("ONLINE") && !mode.equals("OFFLINE")) {
-            throw ApiException.badRequest("deliveryMode must be ONLINE or OFFLINE");
-        }
-        if (mode.equals("ONLINE") && (request.meetingUrl() == null || request.meetingUrl().isBlank())) {
-            throw ApiException.badRequest("meetingUrl is required for an online class");
-        }
-        if (mode.equals("OFFLINE") && (request.classroom() == null || request.classroom().isBlank())) {
-            throw ApiException.badRequest("classroom is required for an offline class");
-        }
-        String attendance = request.teacherAttendance().toUpperCase();
-        if (!List.of("PRESENT", "SUBSTITUTE_ASSIGNED", "ABSENT").contains(attendance)) {
-            throw ApiException.badRequest("teacherAttendance must be PRESENT, SUBSTITUTE_ASSIGNED, or ABSENT");
-        }
-
-        ClassSessionView view = new ClassSessionView(
-                UUID.randomUUID().toString(),
-                request.sectionId(),
-                request.subject(),
-                request.teacherId(),
-                request.date(),
-                request.startTime(),
-                mode,
-                request.meetingUrl(),
-                request.classroom(),
-                attendance);
-        sessions.put(view.sessionId(), view);
-        return view;
+    private final ClassSessionRepository sessions;
+    private final HomeworkRepository homework;
+    public AcademicService(ClassSessionRepository sessions,HomeworkRepository homework){this.sessions=sessions;this.homework=homework;}
+    @Transactional
+    public ClassSessionView createSession(ClassSessionRequest r){
+        String mode=r.deliveryMode().toUpperCase();
+        if(!mode.equals("ONLINE")&&!mode.equals("OFFLINE"))throw ApiException.badRequest("deliveryMode must be ONLINE or OFFLINE");
+        if(mode.equals("ONLINE")&&(r.meetingUrl()==null||r.meetingUrl().isBlank()))throw ApiException.badRequest("meetingUrl is required for an online class");
+        if(mode.equals("OFFLINE")&&(r.classroom()==null||r.classroom().isBlank()))throw ApiException.badRequest("classroom is required for an offline class");
+        String attendance=r.teacherAttendance().toUpperCase();
+        if(!List.of("PRESENT","SUBSTITUTE_ASSIGNED","ABSENT").contains(attendance))throw ApiException.badRequest("teacherAttendance must be PRESENT, SUBSTITUTE_ASSIGNED, or ABSENT");
+        return view(sessions.save(new ClassSessionEntity(UUID.randomUUID().toString(),r.sectionId(),r.subject(),r.teacherId(),
+                r.date(),r.startTime(),mode,r.meetingUrl(),r.classroom(),attendance)));
     }
-
-    public HomeworkView createHomework(HomeworkRequest request) {
-        HomeworkView view = new HomeworkView(
-                UUID.randomUUID().toString(),
-                request.sectionId(),
-                request.subject(),
-                request.title(),
-                request.dueDate(),
-                request.attachmentLinks() == null ? List.of() : List.copyOf(request.attachmentLinks()));
-        homework.put(view.homeworkId(), view);
-        return view;
+    @Transactional
+    public HomeworkView createHomework(HomeworkRequest r){
+        return view(homework.save(new HomeworkEntity(UUID.randomUUID().toString(),r.sectionId(),r.subject(),r.title(),
+                r.dueDate(),r.attachmentLinks()==null?List.of():r.attachmentLinks())));
     }
-
-    public MonthlyDashboardResponse monthlyDashboard(String sectionId, String monthValue) {
-        YearMonth month;
-        try {
-            month = YearMonth.parse(monthValue);
-        } catch (DateTimeParseException exception) {
-            throw ApiException.badRequest("month must use YYYY-MM format");
-        }
-        List<ClassSessionView> monthSessions = sessions.values().stream()
-                .filter(item -> item.sectionId().equals(sectionId))
-                .filter(item -> YearMonth.from(item.date()).equals(month))
-                .sorted((left, right) -> {
-                    int dateOrder = left.date().compareTo(right.date());
-                    return dateOrder != 0 ? dateOrder : left.startTime().compareTo(right.startTime());
-                })
-                .toList();
-        List<HomeworkView> monthHomework = homework.values().stream()
-                .filter(item -> item.sectionId().equals(sectionId))
-                .filter(item -> YearMonth.from(item.dueDate()).equals(month))
-                .sorted((left, right) -> left.dueDate().compareTo(right.dueDate()))
-                .toList();
-        int online = (int) monthSessions.stream().filter(item -> item.deliveryMode().equals("ONLINE")).count();
-        int offline = monthSessions.size() - online;
-        int facultyPresent = (int) monthSessions.stream()
-                .filter(item -> item.teacherAttendance().equals("PRESENT")
-                        || item.teacherAttendance().equals("SUBSTITUTE_ASSIGNED"))
-                .count();
-        return new MonthlyDashboardResponse(
-                sectionId,
-                month.toString(),
-                monthSessions.size(),
-                online,
-                offline,
-                facultyPresent,
-                monthSessions,
-                monthHomework);
+    @Transactional(readOnly=true)
+    public MonthlyDashboardResponse monthlyDashboard(String sectionId,String monthValue){
+        YearMonth month; try{month=YearMonth.parse(monthValue);}catch(DateTimeParseException ex){throw ApiException.badRequest("month must use YYYY-MM format");}
+        List<ClassSessionView> classViews=sessions.findAll().stream().filter(e->e.getSectionId().equals(sectionId))
+                .filter(e->YearMonth.from(e.getDate()).equals(month)).map(this::view)
+                .sorted((a,b)->{int c=a.date().compareTo(b.date());return c!=0?c:a.startTime().compareTo(b.startTime());}).toList();
+        List<HomeworkView> homeworkViews=homework.findAll().stream().filter(e->e.getSectionId().equals(sectionId))
+                .filter(e->YearMonth.from(e.getDueDate()).equals(month)).map(this::view)
+                .sorted((a,b)->a.dueDate().compareTo(b.dueDate())).toList();
+        int online=(int)classViews.stream().filter(e->e.deliveryMode().equals("ONLINE")).count();
+        int present=(int)classViews.stream().filter(e->List.of("PRESENT","SUBSTITUTE_ASSIGNED").contains(e.teacherAttendance())).count();
+        return new MonthlyDashboardResponse(sectionId,month.toString(),classViews.size(),online,classViews.size()-online,present,classViews,homeworkViews);
     }
+    private ClassSessionView view(ClassSessionEntity e){return new ClassSessionView(e.getId(),e.getSectionId(),e.getSubject(),e.getTeacherId(),e.getDate(),e.getStartTime(),e.getDeliveryMode(),e.getMeetingUrl(),e.getClassroom(),e.getTeacherAttendance());}
+    private HomeworkView view(HomeworkEntity e){return new HomeworkView(e.getId(),e.getSectionId(),e.getSubject(),e.getTitle(),e.getDueDate(),e.getAttachmentLinks());}
 }

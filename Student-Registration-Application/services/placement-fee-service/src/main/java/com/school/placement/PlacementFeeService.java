@@ -1,85 +1,57 @@
 package com.school.placement;
 
 import com.school.common.ApiException;
-import com.school.placement.PlacementModels.EnrollmentResponse;
-import com.school.placement.PlacementModels.ExamEvaluatedEvent;
-import com.school.placement.PlacementModels.FeeLedgerResponse;
-import com.school.placement.PlacementModels.PlacementResponse;
+import com.school.placement.PlacementModels.*;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PlacementFeeService {
-    private final Map<String, PlacementResponse> byAttempt = new ConcurrentHashMap<>();
-    private final Map<String, PlacementResponse> byStudentYear = new ConcurrentHashMap<>();
+    private final EnrollmentRepository enrollments;
+    private final FeeLedgerRepository ledgers;
     private final String currency;
-
-    public PlacementFeeService(@Value("${placement.currency:INR}") String currency) {
-        this.currency = currency;
+    public PlacementFeeService(EnrollmentRepository enrollments, FeeLedgerRepository ledgers,
+            @Value("${placement.currency:INR}") String currency) {
+        this.enrollments=enrollments; this.ledgers=ledgers; this.currency=currency;
     }
 
-    public synchronized PlacementResponse enroll(ExamEvaluatedEvent event) {
-        PlacementResponse existingAttempt = byAttempt.get(event.attemptId());
-        if (existingAttempt != null) {
-            return existingAttempt;
-        }
-
-        String key = event.studentId() + ":" + event.academicYear();
-        PlacementResponse existingEnrollment = byStudentYear.get(key);
-        if (existingEnrollment != null) {
+    @Transactional
+    public PlacementResponse enroll(ExamEvaluatedEvent event) {
+        var existing=enrollments.findByAttemptId(event.attemptId());
+        if(existing.isPresent()) return response(existing.get());
+        if(enrollments.existsByStudentIdAndYear(event.studentId(),event.academicYear()))
             throw ApiException.conflict("Student already has an enrollment for this academic year");
-        }
-
-        String section;
-        BigDecimal annualAmount;
-        switch (event.gradeTier()) {
-            case "A" -> {
-                section = "Section A";
-                annualAmount = new BigDecimal("100000.00");
-            }
-            case "B" -> {
-                section = "Section B";
-                annualAmount = new BigDecimal("150000.00");
-            }
+        String section; BigDecimal amount;
+        switch(event.gradeTier()) {
+            case "A" -> {section="Section A"; amount=new BigDecimal("100000.00");}
+            case "B" -> {section="Section B"; amount=new BigDecimal("150000.00");}
             default -> throw ApiException.badRequest("No placement rule is configured for grade tier");
         }
-
-        Instant now = Instant.now();
-        EnrollmentResponse enrollment = new EnrollmentResponse(
-                UUID.randomUUID().toString(),
-                event.studentId(),
-                event.academicYear(),
-                event.gradeTier(),
-                section,
-                "ENROLLED",
-                now);
-        FeeLedgerResponse feeLedger = new FeeLedgerResponse(
-                UUID.randomUUID().toString(),
-                event.studentId(),
-                event.academicYear(),
-                annualAmount,
-                currency,
-                "ISSUED",
-                "DEFAULT-1");
-        PlacementResponse response = new PlacementResponse(enrollment, feeLedger);
-        byAttempt.put(event.attemptId(), response);
-        byStudentYear.put(key, response);
-        return response;
+        String enrollmentId=UUID.randomUUID().toString();
+        Instant now=Instant.now();
+        EnrollmentEntity enrollment=enrollments.save(new EnrollmentEntity(enrollmentId,event.studentId(),
+                event.academicYear(),event.gradeTier(),section,"ENROLLED",now,event.attemptId()));
+        ledgers.save(new FeeLedgerEntity(UUID.randomUUID().toString(),enrollmentId,amount,currency,"ISSUED","DEFAULT-1"));
+        return response(enrollment);
     }
 
+    @Transactional(readOnly=true)
     public PlacementResponse getEnrollment(String studentId) {
-        return byStudentYear.values().stream()
-                .filter(item -> item.enrollment().studentId().equals(studentId))
-                .findFirst()
-                .orElseThrow(() -> ApiException.notFound("Enrollment was not found"));
+        return enrollments.findFirstByStudentIdOrderByEnrolledAtDesc(studentId)
+                .map(this::response).orElseThrow(() -> ApiException.notFound("Enrollment was not found"));
     }
+    @Transactional(readOnly=true)
+    public FeeLedgerResponse getFeeLedger(String studentId) { return getEnrollment(studentId).feeLedger(); }
 
-    public FeeLedgerResponse getFeeLedger(String studentId) {
-        return getEnrollment(studentId).feeLedger();
+    private PlacementResponse response(EnrollmentEntity e) {
+        FeeLedgerEntity l=ledgers.findByEnrollmentId(e.getId())
+                .orElseThrow(() -> ApiException.notFound("Fee ledger was not found"));
+        return new PlacementResponse(
+                new EnrollmentResponse(e.getId(),e.getStudentId(),e.getYear(),e.getTier(),e.getSection(),e.getStatus(),e.getEnrolledAt()),
+                new FeeLedgerResponse(l.getId(),e.getStudentId(),e.getYear(),l.getAmount(),l.getCurrency(),l.getStatus(),l.getRuleVersion()));
     }
 }
